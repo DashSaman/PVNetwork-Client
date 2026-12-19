@@ -1,6 +1,31 @@
 # Known Issues / Failed Attempts
 
-Last updated: 2026-09-17 (+03:30)
+Last updated: 2026-12-20 (+03:30)
+
+## API 35 emulator TUN startup
+
+- [Run 50540217435](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50540217435), job 155950478165, commit 8298e930a5266b97ded40705001e10d2860d9a34. Step `Install and smoke-test actual Android APK` passed release APK installation and launch. The instrumentation APK did not observe a running core within 12 seconds on cycle 1. No exception detail was reported by the service.
+- Hypothesis: the pinned core's infra/conf/tun.go GetAvailableTunName calls net.Interfaces for an unnamed TUN. Android may deny route netlink access. Android already supplies the fd, so specify a name in both the generated Android configuration and the synthetic fixture. Leave Windows adapter naming intact. Mirror normal environment initialization, compare legacy parser behavior, and emit only a stage and exception class on service failure. API 24–25 must use startService.
+- Confirmed on [run 50542247415](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50542247415), job 155956734791, commit 7b15e15870d5fc1005ff36b08de86990b05ea6f0. The comparison logged `Unnamed TUN rejected during interface enumeration`. All three named TUN cycles passed with unchanged deadlines. Real endpoint traffic, DNS, IPv6 and recovery remain unverified.
+
+## Apple extension system framework linkage
+
+- [Run 50539222112](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50539222112), commit 77e126a8dc532d653c0648a2160e66660f6ed2e0. Job 155943077744 failed at `Validate and build unsigned iOS` after 87 tests. The empty extension name was resolved. The linker then reported undefined UIDevice and SCNetworkReachability symbols.
+- macOS job 155943077517 at the same commit failed in `Validate and build macOS`. The PVOpenVPN linker reported unresolved SCNetworkReachability symbols from OpenVPNAdapter.o for x86_64.
+- OpenVPNAdapter is linked statically. Add explicit SystemConfiguration and NetworkExtension framework flags to both extension targets and UIKit on iOS. Check the actual Xcode link step and embedded extension directory on the next CI build.
+
+## Empty Apple extension names on the first multiplatform build
+
+- [Run 50538173686](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50538173686), commit 3c4b3ed3deb5c8718a128c420fe4328d5014de99. Job 155939709247 failed in `Validate and build unsigned iOS` after 84 tests. Xcode reported multiple commands producing an unnamed .appex in Release-iphoneos.
+- Job 155939709036 failed in `Validate and build macOS` after 84 tests. The PVOpenVPN target reported an empty Swift module name.
+- Both errors indicate missing product settings in the xcodeproj-generated extension. Set PRODUCT_NAME and PRODUCT_MODULE_NAME explicitly for all PVOpenVPN configurations. Rebuild both hosts and check that the named extension exists inside each app. A successful unsigned build still needs signed device tests.
+
+## Android instrumentation artifacts missing after successful compilation
+
+- [Run 40894658616, job 123521482165](https://github.com/DashSaman/PVNetwork-Client/actions/runs/40894658616/job/123521482165) on 89423099e6c8d4c234349304ace109e54f6fe874 failed at `Build test-only native Android instrumentation artifacts`.
+- Gradle reported `BUILD SUCCESSFUL in 1m 45s` and 169 actionable tasks. The shell returned 1 before upload. The emulator job could not start.
+- The generated Flutter root Gradle file redirects subprojects to `buildhost/build/<module>`. The old checks and upload paths pointed at `buildhost/android/app/build`. Both file assertions and upload paths now refer to the redirected build folder. Verify both debug APKs, the release APK with both native engines, the resulting artifact directory layout and the emulator run on the next commit.
+- Apple extension and Windows driver execution still require independent device acceptance. See [platform checks](MULTIPLATFORM.md).
 
 ## KI-001 — V0.2 dedicated shell is not a VPN engine
 
@@ -103,3 +128,28 @@ Instrument `scripts/build_real_android.sh` and CI so every major phase writes a 
 - AAR 'latest successful' artifact is accepted from a potentially unrelated source commit and an absent AAR is tolerated by CI (CONFIRMED_SOURCE).
 - Start cannot be cancelled, profile secret cleanup prefix mismatch, raw secret indirection not used by import, subscription and other engine paths incomplete.
 - Complete regression scope/priority/acceptance criteria: docs/audits/2026-10-27-ANDROID-DEFECTS.md.
+
+
+## KI-013 — Android APK successfully builds but previously could not load pvxray (2026-10-27)
+
+- Exact evidence: Android CI run `40425906428` (SUCCESS as build), generated AAR contains `pvxray/Pvxray.class`, JNI `jni/arm64-v8a/libgojni.so`.
+- Actual `universal/patches/android/PvxrayBridge.kt` had guessed candidates `github.com.pvnetwork.xray_mobile.pvxray.Pvxray` etc., excluding the real `pvxray.Pvxray`. Thus APK compilation did NOT prove a usable bridge.
+- Fixed on PR #1 via compile-time import `pvxray.Pvxray` and direct calls; Android host now rejects a missing AAR and CI checks exact generated Java class and native arm64 lib inside APK. Latest modified CI is still pending; no device success claimed.
+- Device follow-up: AND-001 through AND-024 in `docs/ANDROID_REAL_DEVICE_ACCEPTANCE_2026-10-27.md`.
+
+## KI-014 — Controller lifecycle and legacy credential migration (2026-10-27)
+
+- Previously `disconnect()` returned without action during CONNECTING; a hard-coded default adapter handled all stop/stats even if a different engine was selected. Fixed on PR #1 using an operation queue, intent generations, active adapter tracking and event/sample invalidation.
+- Home now offers Cancel during connecting; cancellation waits until an in-flight native start settles, then stops the exact adapter. This is **NOT** a native hard timeout: a hung native start can still delay cancellation; device work remains open.
+- Legacy raw config/subscription URLs could remain serialized in profile JSON. `loadProfiles()` now migrates raw fields into SecretStore references, with idempotence unit tests. Backup/migration real device verification is pending.
+- Core running state is distinguished from the disabled unauthenticated latency probe (`-1` is unknown, not tunnel failure); native plugin clears pending start on exceptions and stop.
+- Existing basic CI run `40425906428` passed. Intermediate controller run `40427581278` failed Flutter analyze (unnecessary_underscores in controller.dart:83) and was fixed by commit a13e916. Later OS-host tests passed on `40428100913` while that run's Android stage was still ongoing during this update.
+
+
+## KI-015 — 2026-10-27 Stage-2 timeout unit tests bound to wrong channel (FIX COMMITTED, RECHECK PENDING)
+
+- Evidence: Actions `40433330062`, Linux job `Validate and build Linux`. Flutter analyzer PASS. Flutter tests 51 PASS / 4 FAIL at source SHA `c0f2ba7ff1100596bbb15efdd08c4c299a1ba9b7`.
+- Failures: `xray_mobile_binding_timeout_test.dart` all four new tests raised `MissingPluginException` on `dev.pvnetwork.xray` instead of using their injected `dev.pvnetwork.xray.timeout-test` mock channel.
+- Root cause: `MethodChannelXrayBinding` took `channel` in constructor, but ten methods used private static `_channel` directly. This is a real dependency injection defect that made cancellation/timeout tests invalid.
+- Fix commit `ba4514d7ed62521ca29b0d182c796995d204d5da`: route all calls through instance `channel`, retain private `_channel` only as default constructor value.
+- Acceptance: latest exact-SHA CI Flutter tests all green, Android Kotlin compile/AAR/APK green, emulator smoke green. The fix is not PASS until that new run succeeds.

@@ -1,10 +1,10 @@
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../controller.dart';
+import '../core/security/safe_error.dart';
+import '../core/import/subscription.dart';
 
 Future<void> showAddConnection(BuildContext context, PVController controller) async {
   await showModalBottomSheet<void>(
@@ -14,7 +14,7 @@ Future<void> showAddConnection(BuildContext context, PVController controller) as
     builder: (sheetContext) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Add connection', style: Theme.of(sheetContext).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
           _Tile(Icons.content_paste, 'Paste from clipboard', 'VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC and more', () async {
@@ -33,11 +33,7 @@ Future<void> showAddConnection(BuildContext context, PVController controller) as
             Navigator.pop(sheetContext);
             showManualDialog(context, controller);
           }),
-          _Tile(Icons.qr_code_scanner, 'Scan QR', 'Camera scanner follows the platform permission milestone', () {
-            Navigator.pop(sheetContext);
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('QR camera adapter is not enabled in this development build yet.')));
-          }),
-        ]),
+        ])),
       ),
     ),
   );
@@ -77,17 +73,21 @@ Future<void> importClipboard(BuildContext context, PVController controller) asyn
 
 Future<void> importFile(BuildContext context, PVController controller) async {
   try {
-    final picked = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['ovpn', 'conf', 'json', 'yaml', 'yml', 'txt'],
-    );
-    if (picked == null || picked.files.isEmpty) return;
-    final file = picked.files.single;
-    final path = file.path;
-    if (path == null || path.isEmpty) throw const FormatException('The selected file path is unavailable.');
-    final raw = await File(path).readAsString();
+    // Read XFile bytes from the selected document provider, rather than
+    // assuming a filesystem path exists (Android SAF/iCloud/cloud drives).
+    final picked = await openFile();
+    if (picked == null) return;
+    const extensions = <String>{'ovpn', 'conf', 'json', 'yaml', 'yml', 'txt'};
+    final extension = picked.name.split('.').last.toLowerCase();
+    if (!extensions.contains(extension)) {
+      throw const FormatException('Unsupported file format. Select .ovpn, .conf, .json, .yaml, .yml or .txt.');
+    }
+    if (await picked.length() > 2 * 1024 * 1024) {
+      throw const FormatException('Configuration file exceeds the 2 MiB import limit.');
+    }
+    final raw = await picked.readAsString();
     if (raw.trim().isEmpty) throw const FormatException('The selected file is empty or unreadable.');
-    await controller.addRaw(raw, source: 'file:${file.extension ?? 'unknown'}');
+    await controller.addRaw(raw, source: 'file:$extension');
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File imported.')));
   } catch (error) {
     if (context.mounted) _error(context, error);
@@ -100,7 +100,7 @@ Future<void> showManualDialog(BuildContext context, PVController controller) asy
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Manual configuration'),
-      content: SizedBox(width: 640, child: TextField(controller: field, minLines: 8, maxLines: 18, autocorrect: false, decoration: const InputDecoration(hintText: 'Paste the complete configuration here'))),
+      content: SingleChildScrollView(child: SizedBox(width: 640, child: TextField(controller: field, minLines: 5, maxLines: 12, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(hintText: 'Paste a profile or server links, one per line.\nWindows also supports sstp://host, ikev2://host or l2tp-ipsec://host.')))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
         FilledButton(onPressed: () async {
@@ -129,13 +129,44 @@ Future<void> showSubscriptionDialog(BuildContext context, PVController controlle
         FilledButton(onPressed: () async {
           try {
             final uri = Uri.tryParse(field.text.trim());
-            if (uri == null || !{'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty) throw const FormatException('Enter a valid HTTP/HTTPS URL.');
-            await controller.addRaw(uri.toString(), source: 'subscription');
+            if (uri == null) throw const FormatException('Invalid URL.');
+            final body = await fetchSubscription(uri);
+            final incoming = PVController.detector.detectMany(body, sourceType: 'subscription-import');
+            final counts = <String, int>{};
+            var unavailable = 0;
+            for (final item in incoming) {
+              counts.update(item.protocol, (n) => n + 1, ifAbsent: () => 1);
+              if (controller.hasEngine(item.toProfile()) == false) unavailable++;
+            }
+            if (!dialogContext.mounted) return;
+            final approved = await showDialog<bool>(
+              context: dialogContext,
+              builder: (preview) => AlertDialog(
+                title: Text('Import ${incoming.length} profiles?'),
+                content: SingleChildScrollView(child: Column(
+                  mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(uri.host, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    const Divider(),
+                    for (final entry in counts.entries) Text('${entry.key}  ×  ${entry.value}'),
+                    if (unavailable > 0) Text('$unavailable import only on this device.'),
+                    const SizedBox(height: 12),
+                    const Text('Your existing connections will be kept. No tunnel starts automatically.'),
+                  ],
+                )),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(preview, false), child: const Text('Cancel')),
+                  FilledButton(onPressed: () => Navigator.pop(preview, true), child: const Text('Save profiles')),
+                ],
+              ),
+            );
+            if (approved != true || !dialogContext.mounted) return;
+            await controller.addRaw(body, source: 'subscription-import');
             if (dialogContext.mounted) Navigator.pop(dialogContext);
           } catch (error) {
             if (dialogContext.mounted) _error(dialogContext, error);
           }
-        }, child: const Text('Save')),
+        }, child: const Text('Download and import')),
       ],
     ),
   );
@@ -147,7 +178,7 @@ void _error(BuildContext context, Object error) {
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Import failed'),
-      content: Text(error.toString()),
+      content: Text(safeVpnError(error)),
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
     ),
   );

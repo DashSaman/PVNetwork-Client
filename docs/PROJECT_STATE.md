@@ -1,8 +1,26 @@
 # PVNetwork Project State
 
 PVNetwork version: `0.3.0-dev`
-Branch: `main`
-Last updated: 2026-09-17 (+03:30)
+Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
+Last updated: 2026-12-20 (+03:30)
+
+## Current engineering handoff
+
+[Run 50542247415](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50542247415) at 7b15e15 passed all seven jobs, including API 35 APK installation/launch and three native TUN cycles in the instrumentation build. The old parser failure reproduced with the unnamed input. The next test-only change uses a separate shell UID with an emulator-local TCP challenge and response. The listener binds to loopback. A single TEST-NET destination maps to this listener and other traffic is blocked. The new instrumentation package compiled locally. Only a passing emulator run proves the packet check. No real external VPN was contacted.
+
+Run 50540217435 at 8298e93 produced working build artifacts for all requested targets. The unsigned iOS and macOS archives each contain a matching OpenVPN extension. Windows packaged both native helpers. The API 35 emulator installed and launched the Android APK, then the separate instrumentation build timed out on the first TUN start (job 155950478165). The Android parser now receives an explicit TUN name. Confirm the comparative diagnostic and all three lifecycle cycles on CI before marking this fixed. Sales, device testing, publisher signing and public distribution remain open.
+
+The Windows x64 package with embedded OpenVPN was uploaded as artifact 17330244259 in run 50539222112. The macOS extension reported missing SCNetworkReachability references in the same run. The follow-up links the missing frameworks and builds Apple and Windows icons from the product's existing vector painter. The local packaging test decoded all generated icon sizes. Verify both Apple builds and the Android emulator separately on the new revision.
+
+Run 50539222112 on 77e126a progressed beyond Apple product naming. Xcode reported missing system framework symbols during iOS linking. The follow-up explicitly links frameworks in the extension. Locally the Android debug APK and instrumentation APK built in 225 tasks under the expected Flutter output folder. No device traffic result is implied.
+
+Follow-up local candidate passed 87 Flutter tests and both Windows helper tests. Windows artifacts uploaded on the preceding commit do not include the new OpenVPN runtime. Theme and navigation language preferences are persisted. Periodic HTTPS latency checks are opt-in. The local APK is a test build using debug signing.
+
+PR run 50538173686 on 3c4b3ed passed the pinned core contract and Linux build. iOS and macOS failed due to an unnamed extension product. See KNOWN_ISSUES.md. A local ARM64 development APK was built with version 0.3.0+30, its v2 signature verified, the two VPN services and native engines were present and all ten native libraries had LOAD alignment of at least 16 KiB. Physical-device checks remain open. The next revision sets explicit Apple product names and adds the Windows OpenVPN runtime.
+
+Universal run [40894658616](https://github.com/DashSaman/PVNetwork-Client/actions/runs/40894658616) failed in Android job 123521482165 at 89423099e6c8d4c234349304ace109e54f6fe874 after Gradle completed. See the failed step and new path check in KNOWN_ISSUES.md. The previous core-only run 35175954590 was for an older revision.
+
+The local candidate passed Dart analysis, 84 Flutter tests, the separate Windows engine test, Go package tests and a VLESS loopback transfer. The Android arm64 native library was built. No production signing, device acceptance, live payment or store submission is represented by those results. Check the latest PR run and [current matrix](MULTIPLATFORM.md) before continuing. Older checkpoints follow.
 
 ## Last verified state
 - `xray-mobile-ci.yml` green at `87f82af` (run 31756228916): first-party gomobile AAR builds with pinned Xray-core.
@@ -57,3 +75,26 @@ Do not publish another user-facing release merely because the UI builds. The nex
 ## Product feature baseline — 2026-10-27
 
 Feature inventory expanded to 503 individually trackable requested capabilities across 25 areas. See `docs/product/PVNETWORK_UNIVERSAL_FEATURE_MASTER_2026-10-27.md`. This is backlog only; no functionality is newly built or device-verified by the catalog update. All capability checkbox gates remain open unless separate evidence establishes success. Prioritize CI/safety and one actual device tunnel before broad feature parity.
+
+
+## 2026-10-27 Stage 0 code branch / PR #1 (NOT MERGED)
+
+- Branch: `feat/stage0-reliability-20261027`; PR: https://github.com/DashSaman/PVNetwork-Client/pull/1 .
+- Replaced AGP9-broken `file_picker 11.0.2` with official `file_selector 1.1.0` and SAF-compatible read for .ovpn/.conf/.json/.yaml/.yml/.txt.
+- Android workflow now compiles Xray AAR from its exact checked-out commit, verifies SHA256 and bound Java class, and is PR-triggered. No "latest unrelated AAR" success or allow-missing-native-core path is accepted for Android CI.
+- Android VpnService own-UID exclusion added to reduce tunnel recursive socket risk. No native socket-protection device proof.
+- Removed unauthenticated localhost HTTP health proxy inbound and its routing rule. Core MeasureDelay reports -1 until a secure alternative exists.
+- New imports put raw config and subscription URL in SecretStore references; explicit deletion, legacy prefix and resolved-config validation corrected; regression tests committed.
+- GitHub PR CI is RUNNING as of the in-chat review; first observed Linux result success. No Android APK pass or on-device VPN validation claimed yet.
+- Safe follow-on: real device handshake/packet traces, native fd resource ownership, controller cancellation, legacy profile migration, Android signing/Store rules and secure latency probes.
+
+
+## 2026-10-27 Stage 1 implementation follow-on (PR #1 remains DRAFT)
+
+- Full five-job PR CI at `40425906428`: **SUCCESS** at commit `7f5a23f5d2a99cbb2fbc101134069a1feb9f6460`. This is a build proof, not real VPN connectivity. Native AAR found to export `pvxray.Pvxray`.
+- Subsequently found a genuine startup blocker: Android bridge was reflectively looking up wrong package names; switched it to direct Java class linkage against `pvxray.Pvxray` and fail-closed native packaging.
+- Controller lifecycle operation queue, cancel while connecting, active engine switching and stale event/stat rejection added, with unit tests. Native start hangs still need device-level bounded timeout and cancellation.
+- Imported legacy profiles now migrate sensitive raw URIs/subscription tokens to SecretStore references on read, idempotently, with regression tests.
+- Android plugin releases waiting startup result on stop/errors; UI Cancel is no longer disabled while CONNECTING.
+- Dedicated real-device gate `docs/ANDROID_REAL_DEVICE_ACCEPTANCE_2026-10-27.md` defines 24 checks. No physical device or authorized server was accessible via the GitHub connector, so none was falsely marked passed.
+- CI result for **latest branch head including compile-time native bridge** must be consulted before merge; prior green CI at an earlier SHA is not an approval to publish.

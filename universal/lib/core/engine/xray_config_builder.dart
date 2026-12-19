@@ -1,16 +1,15 @@
 import 'dart:convert';
 
 import '../model/pv_profile.dart';
+import 'wireguard_config.dart';
 
 /// Builds Xray-core client configurations from [PVProfile] documents.
 ///
 /// Supported outbound protocols: VLESS, VMess, Trojan, Shadowsocks, SOCKS,
-/// HTTP. Hysteria/Hysteria2/TUIC/WireGuard profiles must be refused by the
+/// HTTP, Hysteria2, single-peer WireGuard. Hysteria v1 and TUIC must be refused by the
 /// adapter layer (see `XrayAdapter.capabilities`), never silently mis-routed.
 class XrayConfigBuilder {
   const XrayConfigBuilder();
-
-  static const healthPort = 19670;
 
   /// Protocols this builder can generate real configs for.
   static const Set<String> supportedProtocols = <String>{
@@ -23,6 +22,8 @@ class XrayConfigBuilder {
     'socks5',
     'http',
     'https',
+    'wireguard',
+    'hysteria2',
   };
 
   /// Private ranges that always stay direct so LAN/localhost keep working
@@ -45,12 +46,17 @@ class XrayConfigBuilder {
 
   String build(PVProfile p) => const JsonEncoder.withIndent('  ').convert(buildMap(p));
 
-  Map<String, dynamic> buildMap(PVProfile p) {
+  Map<String, dynamic> buildMap(PVProfile p, {bool android = false}) {
+    if (p.subscriptionUrl != null || p.sourceType == 'subscription') {
+      throw const FormatException('Update the subscription and choose a server first.');
+    }
+    final wg = p.protocol == 'WireGuard' ? WireGuardConfig.parse(p.rawSource) : null;
+    final resolver = wg?.resolver;
     final dnsPolicy = _normalizeDnsPolicy(p.dnsPolicy);
     final dnsOn = dnsPolicy != 'off';
     final cfg = <String, dynamic>{
       'log': {'loglevel': 'warning'},
-      if (dnsOn) 'dns': _dnsBlock(dnsPolicy),
+      if (dnsOn) 'dns': resolver == null ? _dnsBlock(dnsPolicy) : {'servers': [resolver], 'queryStrategy': 'UseIPv4'},
       'stats': <String, dynamic>{},
       'policy': {
         'levels': {
@@ -62,30 +68,36 @@ class XrayConfigBuilder {
         {
           'tag': 'tun-in',
           'protocol': 'tun',
-          'settings': {'mtu': 1500, 'userLevel': 0},
+          'settings': {
+            // Android supplies a VpnService fd. An empty name makes the
+            // pinned parser enumerate interfaces via restricted netlink.
+            if (android) 'name': 'pvnetwork0',
+            'mtu': 1500,
+            'userLevel': 0,
+          },
           'sniffing': {'enabled': true, 'destOverride': ['http', 'tls']},
         },
-        {'tag': 'health-in', 'listen': '127.0.0.1', 'port': healthPort, 'protocol': 'http', 'settings': {}},
       ],
       'outbounds': [
-        _outbound(p),
+        if (wg == null) _outbound(p) else {'tag': 'proxy', 'protocol': 'wireguard', 'settings': wg.settings},
         {'tag': 'direct', 'protocol': 'freedom', 'settings': {}},
         {'tag': 'block', 'protocol': 'blackhole', 'settings': {}},
         if (dnsOn)
           {
             'tag': 'dns-out',
             'protocol': 'dns',
-            'settings': {'address': dnsPolicy == 'cloudflare' ? '1.1.1.1' : '8.8.8.8'},
+            'settings': {'address': resolver ?? (dnsPolicy == 'cloudflare' ? '1.1.1.1' : '8.8.8.8')},
             'proxySettings': {'tag': 'proxy'},
           },
       ],
-      'routing': _routingBlock(p.routingPolicy, dnsOn),
+      'routing': _routingBlock(p.routingPolicy, dnsOn, fullTunnel: wg != null),
     };
     return cfg;
   }
 
   Map<String, dynamic> _outbound(PVProfile p) {
     final raw = p.rawSource.trim();
+    if (raw.startsWith('hy2://') || raw.startsWith('hysteria2://')) return _hysteria2(Uri.parse(raw));
     if (raw.startsWith('vless://')) return _vless(Uri.parse(raw));
     if (raw.startsWith('trojan://')) return _trojan(Uri.parse(raw));
     if (raw.startsWith('vmess://')) return _vmess(raw);
@@ -97,15 +109,51 @@ class XrayConfigBuilder {
         'Xray cannot serve ${p.protocol} (engine: $engine). This profile needs a different core adapter.');
   }
 
+  Map<String, dynamic> _hysteria2(Uri u) {
+    final q = u.queryParameters;
+    final port = u.hasPort ? u.port : 443;
+    if (u.host.isEmpty || u.userInfo.isEmpty || port < 1 || port > 65535 ||
+        (u.path.isNotEmpty && u.path != '/') ||
+        q.keys.any((key) => !{'sni','insecure'}.contains(key)) ||
+        !{'0','false'}.contains(q['insecure'] ?? '0') ||
+        u.queryParametersAll.values.any((values) => values.length != 1)) {
+      throw const FormatException('Use Hysteria2 with verified TLS, a single port and no additional transport options.');
+    }
+    return {
+      'tag':'proxy', 'protocol':'hysteria',
+      'settings':{'version':2,'address':u.host,'port':port},
+      'streamSettings':{
+        'method':'hysteria', 'security':'tls',
+        'tlsSettings':{'serverName':q['sni'] ?? u.host,'alpn':['h3']},
+        'hysteriaSettings':{'version':2,'auth':Uri.decodeComponent(u.userInfo)},
+      },
+    };
+  }
+
   Map<String, dynamic> _vless(Uri u) {
     final q = u.queryParameters;
     final id = Uri.decodeComponent(u.userInfo);
     if (u.host.isEmpty || !u.hasPort || id.isEmpty) throw const FormatException('Incomplete VLESS profile.');
     final security = (q['security'] ?? 'none').toLowerCase();
+    final encryption = q['encryption'] ?? 'none';
+    // Upstream Xray requires transport security for public VLESS endpoints
+    // unless VLESS Encryption is explicitly enabled. A syntactically valid
+    // config is not necessarily a secure or usable connection.
+    if (security == 'none' && encryption == 'none' &&
+        !_isPrivateHost(u.host)) {
+      throw const FormatException(
+        'Unencrypted VLESS to a public server is refused. Use TLS, REALITY, '
+        'or matching VLESS Encryption configured by your provider.');
+    }
+    if ((q['flow'] ?? '').isNotEmpty && security == 'none' &&
+        encryption == 'none') {
+      throw const FormatException(
+        'XTLS flow requires a compatible secure VLESS configuration.');
+    }
     return {
       'tag': 'proxy',
       'protocol': 'vless',
-      'settings': {'address': u.host, 'port': u.port, 'id': id, 'encryption': q['encryption'] ?? 'none', if ((q['flow'] ?? '').isNotEmpty) 'flow': q['flow'], 'level': 0},
+      'settings': {'address': u.host, 'port': u.port, 'id': id, 'encryption': encryption, if ((q['flow'] ?? '').isNotEmpty) 'flow': q['flow'], 'level': 0},
       'streamSettings': _stream(u, security),
     };
   }
@@ -213,48 +261,64 @@ class XrayConfigBuilder {
   }
 
   Map<String, dynamic> _socks(Uri u) {
-    if (u.host.isEmpty || !u.hasPort) throw const FormatException('Incomplete SOCKS profile.');
-    final user = Uri.decodeComponent(u.userInfo.split(':').first);
-    final pass = u.userInfo.contains(':') ? Uri.decodeComponent(u.userInfo.split(':').last) : '';
+    if (u.host.isEmpty || !u.hasPort || u.port < 1 || u.port > 65535) {
+      throw const FormatException('Incomplete SOCKS profile.');
+    }
+    // Preserve colons inside passwords, including percent-encoded colons.
+    final colon = u.userInfo.indexOf(':');
+    final user = Uri.decodeComponent(
+      colon < 0 ? u.userInfo : u.userInfo.substring(0, colon),
+    );
+    final pass = colon < 0
+        ? ''
+        : Uri.decodeComponent(u.userInfo.substring(colon + 1));
     return {
       'tag': 'proxy',
       'protocol': 'socks',
+      // Flat outbound contract in the pinned Xray family: not legacy servers.
       'settings': {
-        'servers': [
-          {
-            'address': u.host,
-            'port': u.port,
-            if (user.isNotEmpty)
-              'users': [
-                {'user': user, 'pass': pass, 'level': 0},
-              ],
-          },
-        ],
+        'address': u.host,
+        'port': u.port,
+        if (user.isNotEmpty) 'user': user,
+        if (user.isNotEmpty) 'pass': pass,
+        'level': 0,
       },
       'streamSettings': {'method': 'raw', 'security': 'none'},
     };
   }
 
   Map<String, dynamic> _httpOutbound(Uri u) {
-    if (u.host.isEmpty || !u.hasPort) throw const FormatException('Incomplete HTTP proxy profile.');
-    final user = Uri.decodeComponent(u.userInfo.split(':').first);
-    final pass = u.userInfo.contains(':') ? Uri.decodeComponent(u.userInfo.split(':').last) : '';
+    if (u.host.isEmpty || !u.hasPort || u.port < 1 || u.port > 65535) {
+      throw const FormatException('Incomplete HTTP proxy profile.');
+    }
+    final colon = u.userInfo.indexOf(':');
+    final user = Uri.decodeComponent(
+      colon < 0 ? u.userInfo : u.userInfo.substring(0, colon),
+    );
+    final pass = colon < 0
+        ? ''
+        : Uri.decodeComponent(u.userInfo.substring(colon + 1));
+    if (u.scheme == 'http' && !_isPrivateHost(u.host)) {
+      throw const FormatException(
+        'Plain HTTP proxy to a public host is not encrypted. '
+        'Use HTTPS proxy or a trusted private-network endpoint.');
+    }
     return {
       'tag': 'proxy',
       'protocol': 'http',
       'settings': {
-        'servers': [
-          {
-            'address': u.host,
-            'port': u.port,
-            if (user.isNotEmpty)
-              'users': [
-                {'user': user, 'pass': pass, 'level': 0},
-              ],
-          },
-        ],
+        'address': u.host,
+        'port': u.port,
+        if (user.isNotEmpty) 'user': user,
+        if (user.isNotEmpty) 'pass': pass,
+        'level': 0,
       },
-      'streamSettings': {'method': 'raw', 'security': u.scheme == 'https' ? 'tls' : 'none'},
+      'streamSettings': {
+        'method': 'raw',
+        'security': u.scheme == 'https' ? 'tls' : 'none',
+        if (u.scheme == 'https')
+          'tlsSettings': {'serverName': u.host},
+      },
     };
   }
 
@@ -301,14 +365,13 @@ class XrayConfigBuilder {
         _ => {'servers': ['https://8.8.8.8/dns-query', 'https://1.1.1.1/dns-query', '8.8.8.8'], 'queryStrategy': 'UseIPv4'},
       };
 
-  Map<String, dynamic> _routingBlock(String? routingPolicy, bool dnsOn) {
+  Map<String, dynamic> _routingBlock(String? routingPolicy, bool dnsOn, {required bool fullTunnel}) {
     final rules = <Map<String, dynamic>>[
-      {'type': 'field', 'inboundTag': ['health-in'], 'outboundTag': 'proxy'},
       if (dnsOn)
         {'type': 'field', 'port': 53, 'inboundTag': ['tun-in'], 'outboundTag': 'dns-out'},
-      {'type': 'field', 'ip': privateCidrs, 'outboundTag': 'direct'},
+      if (!fullTunnel) {'type': 'field', 'ip': privateCidrs, 'outboundTag': 'direct'},
     ];
-    if (routingPolicy == 'bypassIR') {
+    if (!fullTunnel && routingPolicy == 'bypassIR') {
       // Requires geoip.dat shipped next to the core (InitEnvironment asset
       // location). Missing assets surface as a start error, not silent leaks.
       rules.add({'type': 'field', 'ip': ['geoip:ir'], 'outboundTag': 'direct'});
@@ -324,6 +387,28 @@ class XrayConfigBuilder {
       'off' || 'disabled' => 'off',
       _ => 'secure',
     };
+  }
+
+  static bool _isPrivateHost(String host) {
+    final normalized = host.toLowerCase();
+    if (normalized == 'localhost' || normalized == '::1') return true;
+    if (normalized.startsWith('fc') || normalized.startsWith('fd') ||
+        normalized.startsWith('fe80:')) {
+      // Restrict IPv6 prefix handling to literal addresses, not hostnames.
+      if (normalized.contains(':')) return true;
+    }
+    final pieces = host.split('.');
+    if (pieces.length != 4) return false;
+    final bytes = pieces.map(int.tryParse).toList();
+    if (bytes.any((value) => value == null || value < 0 || value > 255)) {
+      return false;
+    }
+    final first = bytes[0]!;
+    final second = bytes[1]!;
+    return first == 10 || first == 127 ||
+        (first == 172 && second >= 16 && second <= 31) ||
+        (first == 192 && second == 168) ||
+        (first == 169 && second == 254);
   }
 
   static String _hostOf(String hostPort) {

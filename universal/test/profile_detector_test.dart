@@ -43,10 +43,10 @@ void main() {
     expect(r.engineRequirements['protocols'], 'shadowsocks');
   });
 
-  test('Hysteria2 requires the sing-box engine', () {
+  test('Hysteria2 uses the pinned Xray v2 client', () {
     final r = detector.detect('hysteria2://pass@hy2.example.com:443#HY2');
     expect(r.protocol, 'Hysteria2');
-    expect(r.engineRequirements['engine'], 'sing-box');
+    expect(r.engineRequirements['engine'], 'xray');
     expect(r.engineRequirements['protocols'], 'hysteria2');
   });
 
