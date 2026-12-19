@@ -1,5 +1,12 @@
 # PVNetwork Agent Continuation Protocol
 
+### Current milestone · Multiplatform development · 2026-12-20
+
+- [x] Record Android output-path regression on PR #1 and change all producer/consumer paths together.
+- [x] Local Dart analysis and 84 tests, Windows helper validation with ten synthetic inputs and native VLESS loopback data transfer.
+- [~] Android OpenVPN and Xray, Windows Xray and RAS, Apple packet tunnel extension and gated store integration. See [platform evidence and gaps](docs/MULTIPLATFORM.md).
+- [ ] Check the newest workflow, current packages, physical-device routing, recovery and purchase sandbox receipts. Keep production distribution locked until signing, privacy, licensing and device checks are satisfied.
+
 This repository is the source of truth for continuation. Before changing code or CI, every agent MUST read:
 
 1. `docs/PROJECT_STATE.md`

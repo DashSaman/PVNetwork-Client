@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import '../model/pv_profile.dart';
 import '../storage/profile_repository.dart';
@@ -12,11 +14,9 @@ import 'xray_mobile_binding.dart';
 class XrayAdapter implements VpnCoreAdapter {
   XrayAdapter({
     XrayMobileBinding? binding,
-    XrayConfigBuilder builder = const XrayConfigBuilder(),
-    ProfileRepository? repository,
-  })  : _binding = binding ?? (const MethodChannelXrayBinding()),
-        _builder = builder,
-        _repository = repository;
+    this._builder = const XrayConfigBuilder(),
+    this._repository,
+  })  : _binding = binding ?? (const MethodChannelXrayBinding());
 
   final XrayMobileBinding _binding;
   final XrayConfigBuilder _builder;
@@ -49,6 +49,7 @@ class XrayAdapter implements VpnCoreAdapter {
 
   bool _satisfiesRequirements(PVProfile profile) {
     final required = profile.engineRequirements['engine'];
+    if (profile.protocol == 'WireGuard' && required == 'wireguard' && profile.sourceType == 'file:conf') return true;
     if (required == null || required.isEmpty) return true;
     return required == 'xray' || required == 'xray-json' || required == 'generic';
   }
@@ -86,7 +87,7 @@ class XrayAdapter implements VpnCoreAdapter {
       if (missing.isNotEmpty) issues.add('Protocol(s) not supported by Xray: ${missing.join(', ')}.');
     }
     try {
-      final config = _builder.build(await normalizeProfile(profile));
+      final config = await generateConfig(profile);
       if (!await _binding.validateConfig(config)) {
         issues.add('Xray rejected the generated configuration.');
       }
@@ -105,7 +106,29 @@ class XrayAdapter implements VpnCoreAdapter {
   }
 
   @override
-  Future<String> generateConfig(PVProfile profile) async => _builder.build(await normalizeProfile(profile));
+  Future<String> generateConfig(PVProfile profile) async {
+    final config = _builder.buildMap(await normalizeProfile(profile));
+    if (Platform.isAndroid || Platform.isIOS) enforceEncryptedEndpoint(config);
+    return jsonEncode(config);
+  }
+
+  static void enforceEncryptedEndpoint(Map<String,dynamic> config) {
+    final outbound = config['outbounds'].first as Map;
+    final stream = outbound['streamSettings'] as Map?;
+    final settings = outbound['settings'] as Map;
+    if (stream?['tlsSettings']?['allowInsecure'] == true) {
+      throw const FormatException('Certificate verification is required.');
+    }
+    if (const {'tls','reality'}.contains(stream?['security']) || outbound['protocol']=='wireguard') return;
+    if (outbound['protocol']=='shadowsocks' && const {
+      'aes-128-gcm','aes-256-gcm','chacha20-ietf-poly1305','chacha20-poly1305',
+      '2022-blake3-aes-128-gcm','2022-blake3-aes-256-gcm','2022-blake3-chacha20-poly1305'
+    }.contains(settings['method'])) {
+      return;
+    }
+    if (outbound['protocol']=='vmess' && const {'auto','aes-128-gcm','chacha20-poly1305'}.contains(settings['security'])) return;
+    throw const FormatException('Select a profile with an encrypted connection to the VPN server.');
+  }
 
   @override
   Future<void> start(PVProfile profile) async {
@@ -117,8 +140,7 @@ class XrayAdapter implements VpnCoreAdapter {
     _latencyProbe = null;
     _transition(VpnConnectionState.connecting);
     try {
-      final resolved = await normalizeProfile(profile);
-      final config = _builder.build(resolved);
+      final config = await generateConfig(profile);
       await _binding.start(config);
       if (!await _binding.isRunning()) {
         throw StateError('Native core did not confirm it is running.');

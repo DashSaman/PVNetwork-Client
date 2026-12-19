@@ -1,11 +1,12 @@
 import 'dart:convert';
 
 import '../model/pv_profile.dart';
+import 'wireguard_config.dart';
 
 /// Builds Xray-core client configurations from [PVProfile] documents.
 ///
 /// Supported outbound protocols: VLESS, VMess, Trojan, Shadowsocks, SOCKS,
-/// HTTP. Hysteria/Hysteria2/TUIC/WireGuard profiles must be refused by the
+/// HTTP, Hysteria2, single-peer WireGuard. Hysteria v1 and TUIC must be refused by the
 /// adapter layer (see `XrayAdapter.capabilities`), never silently mis-routed.
 class XrayConfigBuilder {
   const XrayConfigBuilder();
@@ -21,6 +22,8 @@ class XrayConfigBuilder {
     'socks5',
     'http',
     'https',
+    'wireguard',
+    'hysteria2',
   };
 
   /// Private ranges that always stay direct so LAN/localhost keep working
@@ -44,11 +47,16 @@ class XrayConfigBuilder {
   String build(PVProfile p) => const JsonEncoder.withIndent('  ').convert(buildMap(p));
 
   Map<String, dynamic> buildMap(PVProfile p) {
+    if (p.subscriptionUrl != null || p.sourceType == 'subscription') {
+      throw const FormatException('Update the subscription and choose a server first.');
+    }
+    final wg = p.protocol == 'WireGuard' ? WireGuardConfig.parse(p.rawSource) : null;
+    final resolver = wg?.resolver;
     final dnsPolicy = _normalizeDnsPolicy(p.dnsPolicy);
     final dnsOn = dnsPolicy != 'off';
     final cfg = <String, dynamic>{
       'log': {'loglevel': 'warning'},
-      if (dnsOn) 'dns': _dnsBlock(dnsPolicy),
+      if (dnsOn) 'dns': resolver == null ? _dnsBlock(dnsPolicy) : {'servers': [resolver], 'queryStrategy': 'UseIPv4'},
       'stats': <String, dynamic>{},
       'policy': {
         'levels': {
@@ -65,24 +73,25 @@ class XrayConfigBuilder {
         },
       ],
       'outbounds': [
-        _outbound(p),
+        if (wg == null) _outbound(p) else {'tag': 'proxy', 'protocol': 'wireguard', 'settings': wg.settings},
         {'tag': 'direct', 'protocol': 'freedom', 'settings': {}},
         {'tag': 'block', 'protocol': 'blackhole', 'settings': {}},
         if (dnsOn)
           {
             'tag': 'dns-out',
             'protocol': 'dns',
-            'settings': {'address': dnsPolicy == 'cloudflare' ? '1.1.1.1' : '8.8.8.8'},
+            'settings': {'address': resolver ?? (dnsPolicy == 'cloudflare' ? '1.1.1.1' : '8.8.8.8')},
             'proxySettings': {'tag': 'proxy'},
           },
       ],
-      'routing': _routingBlock(p.routingPolicy, dnsOn),
+      'routing': _routingBlock(p.routingPolicy, dnsOn, fullTunnel: wg != null),
     };
     return cfg;
   }
 
   Map<String, dynamic> _outbound(PVProfile p) {
     final raw = p.rawSource.trim();
+    if (raw.startsWith('hy2://') || raw.startsWith('hysteria2://')) return _hysteria2(Uri.parse(raw));
     if (raw.startsWith('vless://')) return _vless(Uri.parse(raw));
     if (raw.startsWith('trojan://')) return _trojan(Uri.parse(raw));
     if (raw.startsWith('vmess://')) return _vmess(raw);
@@ -92,6 +101,27 @@ class XrayConfigBuilder {
     final engine = p.engineRequirements['engine'] ?? p.protocol;
     throw FormatException(
         'Xray cannot serve ${p.protocol} (engine: $engine). This profile needs a different core adapter.');
+  }
+
+  Map<String, dynamic> _hysteria2(Uri u) {
+    final q = u.queryParameters;
+    final port = u.hasPort ? u.port : 443;
+    if (u.host.isEmpty || u.userInfo.isEmpty || port < 1 || port > 65535 ||
+        (u.path.isNotEmpty && u.path != '/') ||
+        q.keys.any((key) => !{'sni','insecure'}.contains(key)) ||
+        !{'0','false'}.contains(q['insecure'] ?? '0') ||
+        u.queryParametersAll.values.any((values) => values.length != 1)) {
+      throw const FormatException('Use Hysteria2 with verified TLS, a single port and no additional transport options.');
+    }
+    return {
+      'tag':'proxy', 'protocol':'hysteria',
+      'settings':{'version':2,'address':u.host,'port':port},
+      'streamSettings':{
+        'method':'hysteria', 'security':'tls',
+        'tlsSettings':{'serverName':q['sni'] ?? u.host,'alpn':['h3']},
+        'hysteriaSettings':{'version':2,'auth':Uri.decodeComponent(u.userInfo)},
+      },
+    };
   }
 
   Map<String, dynamic> _vless(Uri u) {
@@ -329,13 +359,13 @@ class XrayConfigBuilder {
         _ => {'servers': ['https://8.8.8.8/dns-query', 'https://1.1.1.1/dns-query', '8.8.8.8'], 'queryStrategy': 'UseIPv4'},
       };
 
-  Map<String, dynamic> _routingBlock(String? routingPolicy, bool dnsOn) {
+  Map<String, dynamic> _routingBlock(String? routingPolicy, bool dnsOn, {required bool fullTunnel}) {
     final rules = <Map<String, dynamic>>[
       if (dnsOn)
         {'type': 'field', 'port': 53, 'inboundTag': ['tun-in'], 'outboundTag': 'dns-out'},
-      {'type': 'field', 'ip': privateCidrs, 'outboundTag': 'direct'},
+      if (!fullTunnel) {'type': 'field', 'ip': privateCidrs, 'outboundTag': 'direct'},
     ];
-    if (routingPolicy == 'bypassIR') {
+    if (!fullTunnel && routingPolicy == 'bypassIR') {
       // Requires geoip.dat shipped next to the core (InitEnvironment asset
       // location). Missing assets surface as a start error, not silent leaks.
       rules.add({'type': 'field', 'ip': ['geoip:ir'], 'outboundTag': 'direct'});

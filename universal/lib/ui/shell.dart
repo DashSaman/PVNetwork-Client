@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../controller.dart';
+import '../core/store/store_controller.dart';
 import 'account_page.dart';
 import 'connections_page.dart';
 import 'home_page.dart';
@@ -8,8 +9,9 @@ import 'store_page.dart';
 import 'brand_mark.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.controller});
+  const AppShell({super.key, required this.controller, required this.store});
   final PVController controller;
+  final StoreController store;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -24,8 +26,8 @@ class _AppShellState extends State<AppShell> {
     final pages = <Widget>[
       HomePage(controller: widget.controller, openConnections: () => setState(() => index = 1)),
       ConnectionsPage(controller: widget.controller),
-      const AccountPage(),
-      const StorePage(),
+      AccountPage(controller:widget.controller,openStore:()=>setState(()=>index=3)),
+      StorePage(store:widget.store),
       SettingsPage(controller: widget.controller),
     ];
     return Scaffold(

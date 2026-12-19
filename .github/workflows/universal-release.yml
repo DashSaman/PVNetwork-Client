@@ -40,7 +40,7 @@ jobs:
           flutter-version: '3.47.4'
           channel: stable
           cache: true
-      - name: Generate seven synthetic Flutter client configs
+      - name: Generate eight synthetic Flutter client configs
         working-directory: universal
         run: |
           flutter pub get
@@ -76,7 +76,7 @@ jobs:
       - name: Install Android native toolchain
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;29.0.14206865'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'platforms;android-35' 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1' 'ndk;28.2.13676358' 'ndk;29.0.14206865'
       - name: Build and test checkout-matched pvxray AAR
         working-directory: core/xray-mobile
         run: |
@@ -107,7 +107,7 @@ jobs:
           cp -R universal/lib buildhost/lib
           cp -R universal/test buildhost/test
           cp -R universal/tool buildhost/tool
-          cp universal/pubspec.yaml buildhost/pubspec.yaml
+          cp universal/pubspec.yaml universal/pubspec.lock buildhost/
           TARGET=buildhost scripts/setup_host_projects.sh android
           sed -i 's/android:label="vpn"/android:label="PVNetwork"/' buildhost/android/app/src/main/AndroidManifest.xml
       - name: Validate and build APK
@@ -126,8 +126,9 @@ jobs:
         working-directory: buildhost/android
         run: |
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          test -s ../build/app/outputs/apk/debug/app-debug.apk
+          test -s ../build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          unzip -l ../build/app/outputs/flutter-apk/app-release.apk | grep -F 'lib/arm64-v8a/libovpnexec.so'
       - name: Package
         run: |
           mkdir -p dist
@@ -141,8 +142,8 @@ jobs:
         with:
           name: pvnetwork-android-native-test
           path: |
-            buildhost/android/app/build/outputs/apk/debug/app-debug.apk
-            buildhost/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            buildhost/build/app/outputs/apk/debug/app-debug.apk
+            buildhost/build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
 
   android_emulator_smoke:
@@ -180,8 +181,26 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - name: Build Windows tunnel helper and verify Wintun
+        shell: pwsh
+        working-directory: core/xray-mobile
+        run: |
+          go mod tidy
+          if ($LASTEXITCODE) { exit 1 }
+          go test ./...
+          if ($LASTEXITCODE) { exit 1 }
+          go build -trimpath -ldflags="-s -w -checklinkname=0" -o pvwin.exe ./cmd/pvwin
+          if ($LASTEXITCODE) { exit 1 }
+          Invoke-WebRequest 'https://www.wintun.net/builds/wintun-0.14.1.zip' -OutFile wintun.zip
+          if ((Get-FileHash wintun.zip).Hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') { throw 'Wintun hash mismatch' }
+          Expand-Archive wintun.zip win
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.47.4'
           channel: stable
           cache: true
       - name: Generate Windows host
@@ -192,7 +211,9 @@ jobs:
           Remove-Item -Recurse -Force buildhost\lib,buildhost\test
           Copy-Item -Recurse universal\lib buildhost\lib
           Copy-Item -Recurse universal\test buildhost\test
-          Copy-Item universal\pubspec.yaml buildhost\pubspec.yaml -Force
+          Copy-Item universal/pubspec.yaml,universal/pubspec.lock -Destination buildhost/ -Force
+          Copy-Item -Recurse universal/tool buildhost/tool
+          Copy-Item core/xray-mobile/win/wintun/bin/amd64/wintun.dll core/xray-mobile/wintun.dll
           $main = Get-Content buildhost\windows\runner\main.cpp -Raw
           $main = $main.Replace('L"vpn"', 'L"PVNetwork"')
           Set-Content buildhost\windows\runner\main.cpp $main
@@ -203,11 +224,21 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+          if ($LASTEXITCODE) { exit 1 }
+          $env:PV_WIN_BIN = (Resolve-Path ../core/xray-mobile).Path
+          $env:PV_FIXTURES = Join-Path $env:PV_WIN_BIN config-fixtures
+          dart run tool/export_xray_fixtures.dart $env:PV_FIXTURES
+          if ($LASTEXITCODE) { exit 1 }
+          flutter test tool/windows_engine_test.dart
+          if ($LASTEXITCODE) { exit 1 }
           flutter build windows --release
       - name: Package Windows
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $release = 'buildhost\build\windows\x64\runner\Release'
+          Copy-Item core\xray-mobile\pvwin.exe,core\xray-mobile\win\wintun\bin\amd64\wintun.dll $release
+          Copy-Item core\xray-mobile\win\wintun\LICENSE.txt "$release\Wintun-LICENSE.txt"
           Compress-Archive -Path buildhost\build\windows\x64\runner\Release\* -DestinationPath dist\PVNetwork-Windows-x64-dev.zip -Force
       - uses: actions/upload-artifact@v4
         with:
@@ -226,6 +257,7 @@ jobs:
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libsecret-1-dev
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.47.4'
           channel: stable
           cache: true
       - name: Generate Linux host
@@ -235,7 +267,7 @@ jobs:
           rm -rf buildhost/lib buildhost/test
           cp -R universal/lib buildhost/lib
           cp -R universal/test buildhost/test
-          cp universal/pubspec.yaml buildhost/pubspec.yaml
+          cp universal/pubspec.yaml universal/pubspec.lock buildhost/
       - name: Validate and build Linux
         working-directory: buildhost
         run: |
@@ -260,6 +292,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.47.4'
           channel: stable
           cache: true
       - name: Generate macOS host
@@ -269,7 +302,8 @@ jobs:
           rm -rf buildhost/lib buildhost/test
           cp -R universal/lib buildhost/lib
           cp -R universal/test buildhost/test
-          cp universal/pubspec.yaml buildhost/pubspec.yaml
+          cp universal/pubspec.yaml universal/pubspec.lock buildhost/
+          ruby scripts/setup_ios.rb buildhost/macos
       - name: Validate and build macOS
         working-directory: buildhost
         run: |
@@ -282,6 +316,7 @@ jobs:
           mkdir -p dist
           APP=$(find buildhost/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
           test -n "$APP"
+          test -d "$APP/Contents/PlugIns/PVOpenVPN.appex"
           ditto -c -k --sequesterRsrc --keepParent "$APP" dist/PVNetwork-macOS-dev.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -296,6 +331,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.47.4'
           channel: stable
           cache: true
       - name: Generate iOS host
@@ -304,8 +340,9 @@ jobs:
           rm -rf buildhost/lib buildhost/test
           cp -R universal/lib buildhost/lib
           cp -R universal/test buildhost/test
-          cp universal/pubspec.yaml buildhost/pubspec.yaml
+          cp universal/pubspec.yaml universal/pubspec.lock buildhost/
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName PVNetwork" buildhost/ios/Runner/Info.plist || true
+          ruby scripts/setup_ios.rb buildhost/ios
       - name: Validate and build unsigned iOS
         working-directory: buildhost
         run: |
@@ -313,6 +350,7 @@ jobs:
           flutter analyze
           flutter test
           flutter build ios --release --no-codesign
+          test -d build/ios/iphoneos/Runner.app/PlugIns/PVOpenVPN.appex
       - name: Package unsigned iOS
         run: |
           mkdir -p dist

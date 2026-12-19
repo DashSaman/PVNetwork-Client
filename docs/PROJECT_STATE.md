@@ -1,8 +1,14 @@
 # PVNetwork Project State
 
 PVNetwork version: `0.3.0-dev`
-Branch: `main`
-Last updated: 2026-09-17 (+03:30)
+Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
+Last updated: 2026-12-20 (+03:30)
+
+## Current engineering handoff
+
+Universal run [40894658616](https://github.com/DashSaman/PVNetwork-Client/actions/runs/40894658616) failed in Android job 123521482165 at 89423099e6c8d4c234349304ace109e54f6fe874 after Gradle completed. See the failed step and new path check in KNOWN_ISSUES.md. The previous core-only run 35175954590 was for an older revision.
+
+The local candidate passed Dart analysis, 84 Flutter tests, the separate Windows engine test, Go package tests and a VLESS loopback transfer. The Android arm64 native library was built. No production signing, device acceptance, live payment or store submission is represented by those results. Check the latest PR run and [current matrix](MULTIPLATFORM.md) before continuing. Older checkpoints follow.
 
 ## Last verified state
 - `xray-mobile-ci.yml` green at `87f82af` (run 31756228916): first-party gomobile AAR builds with pinned Xray-core.

@@ -32,6 +32,7 @@ import (
         _ "github.com/xtls/xray-core/proxy/socks"
         _ "github.com/xtls/xray-core/proxy/trojan"
         _ "github.com/xtls/xray-core/proxy/tun"
+        _ "github.com/xtls/xray-core/proxy/wireguard"
         _ "github.com/xtls/xray-core/proxy/vless/outbound"
         _ "github.com/xtls/xray-core/proxy/vmess/outbound"
         _ "github.com/xtls/xray-core/transport/internet/grpc"

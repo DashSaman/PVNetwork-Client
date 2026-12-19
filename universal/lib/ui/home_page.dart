@@ -46,6 +46,10 @@ class HomePage extends StatelessWidget {
                 Text(profile?.name ?? 'Choose a connection', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 6),
                 Text(profile?.endpoint ?? 'Import your own profile or use a PVNetwork service', textAlign: TextAlign.center),
+                if (profile != null && controller.hasEngine(profile) == false)
+                  const Padding(padding: EdgeInsets.only(top: 12), child: Text(
+                    'این پروفایل ذخیره شده است. موتور اتصال آن در این نسخه روی دستگاه شما در دسترس نیست.',
+                    textDirection: TextDirection.rtl, textAlign: TextAlign.center)),
                 if (profile != null) ...[const SizedBox(height: 8), Wrap(spacing: 6, children: [Chip(label: Text(profile.protocol)), if (profile.transport != null) Chip(label: Text(profile.transport!)), if (profile.security != null && profile.security != 'none') Chip(label: Text(profile.security!.toUpperCase()))])],
                 if (controller.lastError != null) ...[
                   const SizedBox(height: 10),
@@ -86,7 +90,7 @@ class HomePage extends StatelessWidget {
                       PVLinkState.connected => 'Disconnect',
                       PVLinkState.connecting => 'Cancel connection',
                       PVLinkState.disconnecting => 'Disconnecting…',
-                      PVLinkState.error => 'Retry',
+                      PVLinkState.error => controller.activeAdapter == null ? 'Retry' : 'Retry disconnect',
                       _ => profile == null ? 'Select connection' : 'Connect',
                     }),
                     style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18)),
@@ -142,7 +146,7 @@ class HomePage extends StatelessWidget {
   void _toggle(BuildContext context) {
     final profile = controller.selected;
     if (profile == null) return;
-    if (controller.linkState == PVLinkState.connected ||
+    if (controller.activeAdapter != null || controller.linkState == PVLinkState.connected ||
         controller.linkState == PVLinkState.connecting) {
       controller.disconnect();
       return;
@@ -179,7 +183,7 @@ void showEngineNotice(BuildContext context, String engine) {
     builder: (dialogContext) => AlertDialog(
       title: const Text('Engine not enabled yet'),
       content: Text(
-          'This profile needs the "$engine" engine. PVNetwork currently serves VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP through the first-party Xray core; other engines land as separate adapters.'),
+          'This profile needs "$engine". No matching VPN engine is available on this device. No connection has been started.'),
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
     ),
   );

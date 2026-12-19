@@ -44,6 +44,10 @@ if [[ -d "$PATCHES" ]]; then
 import sys
 p=sys.argv[1]
 s=open(p).read()
+if 'useLegacyPackaging = true' not in s:
+    assert 'android {' in s
+    s=s.replace('android {', 'android {\n    packaging { jniLibs { useLegacyPackaging = true } }', 1)
+s=s.replace('ndkVersion = flutter.ndkVersion', 'ndkVersion = "29.0.14206865"')
 line='testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"'
 if line not in s:
     anchor="defaultConfig {"
@@ -62,11 +66,17 @@ open(p,'w').write(s)
 PY
 
   MANIFEST="$TARGET_DIR/android/app/src/main/AndroidManifest.xml"
+  mkdir -p "$TARGET_DIR/android/app/src/main/res/drawable"
+  cp "$ROOT/app/src/main/res/drawable/ic_pv_logo.xml" "$TARGET_DIR/android/app/src/main/res/drawable/"
   if [[ -f "$MANIFEST" ]] && ! grep -q "PVVpnService" "$MANIFEST"; then
     python3 - "$MANIFEST" <<'PY'
 import sys
 path = sys.argv[1]
 text = open(path).read()
+text = text.replace('@mipmap/ic_launcher', '@drawable/ic_pv_logo')
+text = text.replace('android:label="vpn"', 'android:label="PVNetwork"')
+if 'android:allowBackup' not in text:
+    text = text.replace('<application', '<application android:allowBackup="false"', 1)
 service = '''        <service
             android:name=".PVVpnService"
             android:exported="false"

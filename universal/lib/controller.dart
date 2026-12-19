@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'core/engine/vpn_core_adapter.dart';
+import 'core/engine/session_adapter.dart';
 import 'core/engine/xray_adapter.dart';
 import 'core/import/profile_detector.dart';
 import 'core/model/pv_profile.dart';
@@ -18,7 +19,14 @@ class EngineRegistry {
   VpnCoreAdapter? operator [](String id) => _adapters[id];
 
   VpnCoreAdapter? forProfile(PVProfile profile) {
+    if (profile.subscriptionUrl != null || profile.sourceType == 'subscription' ||
+        profile.protocol == 'sing-box / Xray JSON') {
+      return null;
+    }
     final required = profile.engineRequirements['engine'];
+    if (profile.protocol == 'WireGuard' && required == 'wireguard' && profile.sourceType == 'file:conf') {
+      return _adapters['xray-core'];
+    }
     final canonical = switch (required) {
       null || '' || 'generic' || 'xray' || 'xray-json' => 'xray-core',
       final other => other,
@@ -74,6 +82,31 @@ class PVController extends ChangeNotifier {
   VpnCoreAdapter? adapterFor(PVProfile? profile) =>
       profile == null ? null : registry.forProfile(profile);
 
+  final Map<String, Set<String>> _available = {};
+  /// Null while the OS capability check is pending. This says nothing about
+  /// the validity or reachability of a particular server.
+  bool? hasEngine(PVProfile profile) {
+    final chosen = adapterFor(profile);
+    if (chosen == null) return false;
+    final available = _available[chosen.id];
+    if (available == null) return null;
+    final required = profile.engineRequirements['protocols'];
+    return available.isNotEmpty &&
+        (required == null || required.split(',').every((p) => available.contains(p.trim())));
+  }
+
+  Future<void> checkEngines() async {
+    await Future.wait(registry.all.map((adapter) async {
+      try {
+        final caps = await adapter.probeCapabilities().timeout(const Duration(seconds: 10));
+        _available[adapter.id] = caps.protocols;
+      } catch (_) {
+        _available[adapter.id] = {};
+      }
+    }));
+    _notify();
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -116,12 +149,56 @@ class PVController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> addRaw(String value, {String source = 'text'}) async {
-    final imported = detector.detect(value, sourceType: source).toProfile();
-    final profile = await repository.secureImportedProfile(imported);
-    profiles.insert(0, profile);
-    selectedId ??= profile.id;
-    await persist();
+  Future<void> addRaw(String value, {String source = 'text'}) => _serialize(() async {
+    final imported = detector.detectMany(value, sourceType: source);
+    final pending = <PVProfile>[];
+    final batch = <PVProfile>[];
+    try {
+      for (final item in imported) {
+        final profile = item.toProfile();
+        pending.add(profile);
+        batch.add(await repository.secureImportedProfile(profile));
+      }
+      await repository.saveProfiles([...batch, ...profiles]);
+    } catch (_) {
+      for (final profile in pending) {
+        try {
+          await repository.secrets.deletePrefix('${profile.id}.');
+        } catch (_) {
+          // Keep the original write error. Do not remove any previous import.
+        }
+      }
+      rethrow;
+    }
+    profiles.insertAll(0, batch);
+    if (selectedId == null) {
+      selectedId = batch.first.id;
+      // The list is durable. A missing selection falls back to its first item.
+      try { await repository.saveSelectedProfileId(selectedId); } catch (_) {}
+    }
+    _notify();
+  });
+
+  /// Restore and redelivery are idempotent. Access is granted by the gateway,
+  /// never by the client-side transaction status alone.
+  Future<void> deliverProfile(String value) async {
+    final items = detector.detectMany(value, sourceType: 'pvnetwork');
+    if (items.length != 1 || items.single.subscriptionUrl != null) {
+      throw StateError('Expected one service profile.');
+    }
+    final incoming = items.single.toProfile();
+    final target = adapterFor(incoming);
+    if (target == null || (await target.probeCapabilities()).protocols.isEmpty ||
+        (await target.validateProfile(incoming)).isNotEmpty) {
+      throw StateError('The delivered profile cannot run on this device.');
+    }
+    for (final p in profiles.where((p) => p.sourceType == 'pvnetwork')) {
+      if ((await repository.resolveSecrets(p)).rawSource == incoming.rawSource) {
+        await persist();
+        return;
+      }
+    }
+    await addRaw(value, source: 'pvnetwork');
   }
 
   Future<void> select(String id) async {
@@ -254,6 +331,8 @@ class PVController extends ChangeNotifier {
     if (linkState == PVLinkState.disconnected && _activeAdapter == null) {
       return Future<void>.value();
     }
+    final pending = _activeAdapter;
+    if (pending is SessionAdapter) pending.cancelStart();
     final generation = ++_intentGeneration;
     _statsTimer?.cancel();
     _statsTimer = null;
@@ -290,6 +369,18 @@ class PVController extends ChangeNotifier {
     final generation = _intentGeneration;
     if (linkState != PVLinkState.connected || session == null) return;
     try {
+      if (!await session.healthCheck()) {
+        if (_current(generation) && identical(_activeAdapter, session)) {
+          await disconnect();
+          if (_activeAdapter == null && _intentGeneration == generation + 1) {
+            lastError = 'The tunnel closed. Check the connection before retrying.';
+            linkState = PVLinkState.error;
+            _notify();
+          }
+        }
+        return;
+      }
+      if (!_current(generation)) return;
       final newStats = await session.getStatistics();
       if (_current(generation) &&
           identical(_activeAdapter, session) &&

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../model/pv_profile.dart';
 
@@ -35,8 +36,9 @@ class ProfileDetectionResult {
   final Map<String, String> engineRequirements;
   final Map<String, String> secretRefs;
 
+  static final _random = Random.secure();
   PVProfile toProfile() => PVProfile(
-        id: '${DateTime.now().microsecondsSinceEpoch}-${protocol.toLowerCase()}',
+        id: base64Url.encode(List.generate(18, (_) => _random.nextInt(256))),
         name: name,
         protocol: protocol,
         sourceType: sourceType,
@@ -70,10 +72,32 @@ class ProfileDetector {
     'http',
     'https',
     'wireguard',
+    'sstp',
+    'l2tp-ipsec',
+    'ikev2',
   };
 
   /// Schemes the first-party Xray core can serve today.
-  static const Set<String> _xraySchemes = <String>{'vless', 'vmess', 'trojan', 'ss', 'socks', 'socks5'};
+  static const Set<String> _xraySchemes = <String>{'vless', 'vmess', 'trojan', 'ss', 'socks', 'socks5','hysteria2','hy2'};
+
+  List<ProfileDetectionResult> detectMany(String input, {String sourceType = 'text'}) {
+    var raw = input.trim();
+    if (raw.length > 2 * 1024 * 1024) throw const FormatException('Profile is too large.');
+    if (!raw.contains('://') && RegExp(r'^[a-zA-Z0-9+/_=\s-]+$').hasMatch(raw)) {
+      try {
+        final content = utf8.decode(base64.decode(base64.normalize(raw.replaceAll(RegExp(r'\s+'), ''))));
+        if (content.contains('://')) raw = content.trim();
+      } on FormatException {
+        // Fall through to the regular format check.
+      }
+    }
+    final lines = const LineSplitter().convert(raw).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    if (lines.length > 1 && RegExp(r'^[A-Za-z0-9+-]+://').hasMatch(lines.first)) {
+      if (lines.length > 256) throw const FormatException('Too many servers.');
+      return lines.map((line) => detect(line, sourceType: sourceType)).toList();
+    }
+    return [detect(raw, sourceType: sourceType)];
+  }
 
   ProfileDetectionResult detect(String input, {String sourceType = 'text'}) {
     final raw = input.trim();
@@ -88,14 +112,27 @@ class ProfileDetector {
     final uri = Uri.tryParse(firstLine);
     if (uri != null && supportedSchemes.contains(uri.scheme.toLowerCase())) {
       if (uri.scheme.toLowerCase() == 'vmess') return _vmess(firstLine, sourceType);
-      if (uri.scheme == 'http' || uri.scheme == 'https') {
+      if (const {'sstp', 'ikev2', 'l2tp-ipsec'}.contains(uri.scheme)) {
+        if (uri.userInfo.isNotEmpty || uri.hasPort || uri.hasQuery || uri.hasFragment ||
+            uri.path.isNotEmpty || !RegExp(r'^[a-zA-Z0-9.-]+$').hasMatch(uri.host) || raw != firstLine) {
+          throw const FormatException('Use a server name without credentials.');
+        }
         return ProfileDetectionResult(
-          protocol: 'Subscription / HTTP',
+          protocol: uri.scheme.toUpperCase(), name: uri.host, sourceType: sourceType,
+          rawSource: raw, endpoint: uri.host,
+          engineRequirements: {'engine': 'windows-ras', 'protocols': uri.scheme},
+        );
+      }
+      if (uri.scheme == 'http' || uri.scheme == 'https') {
+        if (uri.host.isEmpty) throw const FormatException('A subscription host is required.');
+        return ProfileDetectionResult(
+          protocol: 'Subscription',
           name: uri.host.isEmpty ? 'Subscription' : uri.host,
           sourceType: 'subscription',
           rawSource: raw,
           endpoint: uri.host,
           subscriptionUrl: firstLine,
+          engineRequirements: const {'engine': 'subscription'},
         );
       }
       return _uri(firstLine, sourceType);
@@ -120,8 +157,8 @@ class ProfileDetector {
 
   bool _looksLikeOpenVpn(String raw) {
     final l = raw.toLowerCase();
-    return (l.contains('\nclient') || l.startsWith('client\n') || l.startsWith('client\r')) &&
-        (l.contains('\nremote ') || l.contains('\nproto ') || l.contains('<ca>'));
+    return RegExp(r'^[ \t]*(client|tls-client)(?:[ \t#;]|\r?$)', multiLine: true).hasMatch(l) &&
+        RegExp(r'^[ \t]*remote[ \t]+', multiLine: true).hasMatch(l);
   }
 
   bool _looksLikeWireGuard(String raw) {
@@ -163,7 +200,7 @@ class ProfileDetector {
       sourceType: sourceType,
       rawSource: raw,
       endpoint: endpoint,
-      engineRequirements: const <String, String>{'engine': 'wireguard'},
+      engineRequirements: const <String, String>{'engine': 'xray', 'protocols': 'wireguard'},
     );
   }
 
@@ -246,7 +283,7 @@ class ProfileDetector {
     final label = Uri.decodeComponent(uri.fragment).trim();
     final endpoint = uri.host.isEmpty ? null : '${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
     final q = uri.queryParameters;
-    final security = (q['security'] ?? (scheme == 'trojan' ? 'tls' : null))?.toLowerCase();
+    final security = (q['security'] ?? (const {'trojan','hysteria2','hy2'}.contains(scheme) ? 'tls' : null))?.toLowerCase();
     final transport = _normalizeTransport(q['type'] ?? q['method']);
     final engine = _xraySchemes.contains(scheme) ? 'xray' : switch (scheme) {
       'hysteria' || 'hysteria2' || 'hy2' || 'tuic' => 'sing-box',
@@ -262,7 +299,7 @@ class ProfileDetector {
       transport: transport,
       security: security,
       metadata: <String, String>{
-        if (security != null) 'security': security,
+        'security': ?security,
         if ((q['flow'] ?? '').isNotEmpty) 'flow': q['flow']!,
       },
       engineRequirements: <String, String>{'engine': engine, 'protocols': switch (scheme) {

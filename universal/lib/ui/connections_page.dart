@@ -41,9 +41,13 @@ class ConnectionsPage extends StatelessWidget {
                             child: Icon(Icons.router_outlined, color: active ? Theme.of(context).colorScheme.onPrimary : null),
                           ),
                           title: Text(profile.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                          subtitle: Text('${profile.protocol}${profile.endpoint == null ? '' : '  •  ${profile.endpoint}'}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                          subtitle: Text([
+                            profile.protocol,
+                            if (controller.hasEngine(profile) == false) 'Import only on this device',
+                            if (controller.hasEngine(profile) == true) 'Engine available',
+                          ].join('  •  '), maxLines: 2, overflow: TextOverflow.ellipsis),
                           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            if (active) const Chip(label: Text('Active')),
+                            if (active) const Icon(Icons.check_circle_outline, semanticLabel: 'Selected'),
                             PopupMenuButton<String>(
                               onSelected: (value) {
                                 if (value == 'use') controller.switchProfile(profile.id);

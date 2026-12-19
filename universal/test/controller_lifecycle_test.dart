@@ -11,6 +11,7 @@ class MemoryRepository extends ProfileRepository {
   MemoryRepository() : super(secretStore: InMemorySecretStore());
 
   String? savedSelection;
+  bool failProfileWrite = false;
 
   @override
   Future<void> saveSelectedProfileId(String? id) async {
@@ -18,7 +19,9 @@ class MemoryRepository extends ProfileRepository {
   }
 
   @override
-  Future<void> saveProfiles(List<PVProfile> profiles) async {}
+  Future<void> saveProfiles(List<PVProfile> profiles) async {
+    if (failProfileWrite) throw StateError('Storage unavailable');
+  }
 }
 
 class StubCore implements VpnCoreAdapter {
@@ -123,6 +126,32 @@ PVProfile fakeProfile(String id, String engine) => PVProfile(
     );
 
 void main() {
+  test('a failed batch leaves the previous selection and secrets intact', () async {
+    final repo = MemoryRepository();
+    final controller = PVController(repo, primaryAdapter: StubCore('xray-core'));
+    await controller.addRaw('vless://old@one.example:443?security=tls');
+    final first = controller.selectedId;
+    final store = repo.secrets as InMemorySecretStore;
+    final before = Map.of(store.values);
+    repo.failProfileWrite = true;
+    await expectLater(controller.addRaw('trojan://fake@two.example:443\ntrojan://fake@three.example:443'), throwsStateError);
+    expect(store.values, before);
+    expect(controller.selectedId, first);
+    expect(controller.profiles, hasLength(1));
+    controller.dispose();
+  });
+
+  test('device capability check distinguishes unsupported imports without starting a tunnel', () async {
+    final core = StubCore('xray-core');
+    final controller = PVController(MemoryRepository(), primaryAdapter: core);
+    await controller.addRaw('vless://a@one.example:443?security=tls\ntuic://b@two.example:443\ntrojan://c@three.example:443');
+    expect(controller.hasEngine(controller.profiles.first), isNull);
+    await controller.checkEngines();
+    expect(controller.profiles.map(controller.hasEngine), [true, false, false]);
+    expect(core.startCalls, 0);
+    expect(controller.profiles.map((p) => p.id).toSet(), hasLength(3));
+    controller.dispose();
+  });
   test('disconnect cancels a pending start; late connected event is ignored',
       () async {
     final core = StubCore('xray-core')

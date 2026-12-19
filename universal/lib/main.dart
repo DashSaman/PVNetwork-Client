@@ -1,11 +1,70 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+import 'core/engine/openvpn_adapter.dart';
+import 'core/engine/windows_ras_adapter.dart';
+import 'core/engine/windows_xray_binding.dart';
+import 'core/engine/xray_adapter.dart';
+import 'core/store/store_controller.dart';
+import 'ui/credentials.dart';
+import 'ui/privacy_gate.dart';
 import 'controller.dart';
 import 'core/storage/profile_repository.dart';
 import 'ui/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final c = PVController(ProfileRepository());
-  await c.load();
-  runApp(MaterialApp(debugShowCheckedModeBanner: false, home: AppShell(controller: c)));
+  final repository = ProfileRepository();
+  final c = PVController(
+    repository,
+    primaryAdapter: Platform.isWindows
+        ? XrayAdapter(repository: repository, binding: WindowsXrayBinding())
+        : null,
+  );
+  final nav = GlobalKey<NavigatorState>();
+  if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+    c.registry.register(
+      OpenVpnAdapter(
+        c.repository,
+        (user, key) => promptCredentials(nav.currentState!.overlay!.context, user, key),
+      ),
+    );
+  }
+  if (Platform.isWindows) {
+    c.registry.register(
+      WindowsRasAdapter(
+        c.repository,
+        () async => (await promptCredentials(
+          nav.currentState!.overlay!.context,
+          false,
+          true,
+          ipsec: true,
+        ))?.keyPassword,
+      ),
+    );
+  }
+  final store = StoreController(c);
+  runApp(
+    MaterialApp(
+      navigatorKey: nav,
+      title: 'PVNetwork',
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xffe6bc61),
+          primary: const Color(0xfff0cc7d),
+          brightness: Brightness.dark,
+        ),
+        scaffoldBackgroundColor: const Color(0xff101115),
+      ),
+      debugShowCheckedModeBanner: false,
+      home: PrivacyGate(
+        accept: () async {
+          await c.load();
+          c.checkEngines();
+          store.initialize();
+        },
+        child: AppShell(controller: c, store: store),
+      ),
+    ),
+  );
 }

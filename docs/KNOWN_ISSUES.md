@@ -1,6 +1,13 @@
 # Known Issues / Failed Attempts
 
-Last updated: 2026-09-17 (+03:30)
+Last updated: 2026-12-20 (+03:30)
+
+## Android instrumentation artifacts missing after successful compilation
+
+- [Run 40894658616, job 123521482165](https://github.com/DashSaman/PVNetwork-Client/actions/runs/40894658616/job/123521482165) on 89423099e6c8d4c234349304ace109e54f6fe874 failed at `Build test-only native Android instrumentation artifacts`.
+- Gradle reported `BUILD SUCCESSFUL in 1m 45s` and 169 actionable tasks. The shell returned 1 before upload. The emulator job could not start.
+- The generated Flutter root Gradle file redirects subprojects to `buildhost/build/<module>`. The old checks and upload paths pointed at `buildhost/android/app/build`. Both file assertions and upload paths now refer to the redirected build folder. Verify both debug APKs, the release APK with both native engines, the resulting artifact directory layout and the emulator run on the next commit.
+- Apple extension and Windows driver execution still require independent device acceptance. See [platform checks](MULTIPLATFORM.md).
 
 ## KI-001 — V0.2 dedicated shell is not a VPN engine
 
