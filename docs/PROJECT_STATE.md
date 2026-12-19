@@ -6,6 +6,8 @@ Last updated: 2026-12-20 (+03:30)
 
 ## Current engineering handoff
 
+[Run 50542247415](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50542247415) at 7b15e15 passed all seven jobs, including API 35 APK installation/launch and three native TUN cycles in the instrumentation build. The old parser failure reproduced with the unnamed input. The next test-only change uses a separate shell UID with an emulator-local TCP challenge and response. The listener binds to loopback. A single TEST-NET destination maps to this listener and other traffic is blocked. The new instrumentation package compiled locally. Only a passing emulator run proves the packet check. No real external VPN was contacted.
+
 Run 50540217435 at 8298e93 produced working build artifacts for all requested targets. The unsigned iOS and macOS archives each contain a matching OpenVPN extension. Windows packaged both native helpers. The API 35 emulator installed and launched the Android APK, then the separate instrumentation build timed out on the first TUN start (job 155950478165). The Android parser now receives an explicit TUN name. Confirm the comparative diagnostic and all three lifecycle cycles on CI before marking this fixed. Sales, device testing, publisher signing and public distribution remain open.
 
 The Windows x64 package with embedded OpenVPN was uploaded as artifact 17330244259 in run 50539222112. The macOS extension reported missing SCNetworkReachability references in the same run. The follow-up links the missing frameworks and builds Apple and Windows icons from the product's existing vector painter. The local packaging test decoded all generated icon sizes. Verify both Apple builds and the Android emulator separately on the new revision.

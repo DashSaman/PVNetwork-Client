@@ -2,6 +2,8 @@
 
 The Flutter app in `universal` is the integration target. Older Android and sing-box packaging instructions describe separate builds. No separate VPN app should be installed for these tests.
 
+Development build evidence for 7b15e15 is in [run 50542247415](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50542247415). All requested platform builds passed. The API 35 emulator installed and launched the Android APK and ran three TUN start/stop cycles on the instrumentation build. Windows helper checks were repeated against the downloaded Windows package. Both Apple archives include the packet tunnel extension. These results do not authorize store distribution.
+
 | Target | Integration in this branch | Verification still needed |
 | --- | --- | --- |
 | Android | VpnService with checkout-built Xray, OpenVPN through openvpn_flutter, Play Billing client | APK integrity, launch and native tests, permission denial, packet flow, disconnect, 16 KB pages and signing |

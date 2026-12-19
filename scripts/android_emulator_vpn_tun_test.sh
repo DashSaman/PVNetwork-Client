@@ -45,4 +45,5 @@ fi
 # Ensure the instrumentation left no background native VPN active. The
 # Java assertion checks the Go singleton; this is additional host evidence.
 echo "PASS: native Xray + Android VpnService established a TUN and cleanly stopped for three cycles."
+echo "PASS: the emulator exchanged TCP data through the TUN with a loopback-only listener."
 echo "LIMIT: does not prove external proxy, DNS/IPv6 no-leaks, user-device reliability, or commercial readiness."

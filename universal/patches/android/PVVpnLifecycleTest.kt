@@ -3,6 +3,12 @@ package com.pvnetwork.vpn
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
+import android.os.ParcelFileDescriptor
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.UUID
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertFalse
@@ -22,15 +28,21 @@ import org.junit.runner.RunWith
 class PVVpnLifecycleTest {
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private val config = """
+    private fun fixture(port: Int) = """
         {
           "log": {"loglevel":"warning"},
           "inbounds": [
             {"tag":"tun-in","protocol":"tun","settings":{"name":"pvnetwork0","mtu":1500,"userLevel":0}}
           ],
           "outbounds": [
-            {"tag":"proxy","protocol":"freedom","settings":{}}
-          ]
+            {"tag":"drop","protocol":"blackhole","settings":{}},
+            {"tag":"proof","protocol":"freedom",
+             "settings":{"redirect":"127.0.0.1:$port","finalRules":[{"action":"allow","ip":["127.0.0.1/32"]}]}}
+          ],
+          "routing":{"domainStrategy":"AsIs","rules":[
+            {"type":"field","inboundTag":["tun-in"],"network":"tcp","ip":["192.0.2.1/32"],
+             "port":18443,"outboundTag":"proof"}
+          ]}
         }
     """.trimIndent()
 
@@ -43,8 +55,52 @@ class PVVpnLifecycleTest {
         return condition()
     }
 
+    /**
+     * The app UID is deliberately excluded from VpnService. The probe must
+     * originate in a different UID and must NOT dial the listener directly.
+     * Only the emulator TUN can deliver the challenge to loopback. All other
+     * traffic is dropped in this synthetic fixture. No Internet host is used.
+     */
+    private fun provePacketFlow(server: ServerSocket) {
+        check(Build.VERSION.SDK_INT >= 31) { "Run the packet proof on the API 35 CI emulator" }
+        val shell = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val challenge = UUID.randomUUID().toString()
+        val answer = UUID.randomUUID().toString()
+        // -w bounds connect time. The future also bounds a stalled reply.
+        val pipes = shell.executeShellCommandRw("toybox nc -w 5 192.0.2.1 18443")
+        ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).bufferedReader().use { stdout ->
+            ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { stdin ->
+                stdin.write("$challenge\n".toByteArray())
+                stdin.flush()
+                server.soTimeout = 6500
+                server.accept().use { socket ->
+                    check(socket.inetAddress.isLoopbackAddress)
+                    socket.soTimeout = 3000
+                    check(socket.getInputStream().bufferedReader().readLine() == challenge) {
+                        "TUN did not deliver the expected request"
+                    }
+                    socket.getOutputStream().write("$answer\n".toByteArray())
+                    socket.getOutputStream().flush()
+                }
+                val result = FutureTask<String?> { stdout.readLine() }
+                Thread(result, "pvnetwork-ci-reply").apply { isDaemon = true }.start()
+                check(result.get(5, TimeUnit.SECONDS) == answer) {
+                    "TUN did not deliver the expected response"
+                }
+            }
+        }
+        android.util.Log.i("PVNetworkTest", "Local TCP round trip through the Android TUN succeeded")
+    }
+
     @Test
     fun actualNativeTunCanStartStopAndRestartWithoutStaleState() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { listener ->
+            exerciseTunnel(listener)
+        }
+    }
+
+    private fun exerciseTunnel(listener: ServerSocket) {
+        val config = fixture(listener.localPort)
         assertTrue("native pvxray was not linked", PvxrayBridge.available)
         assertTrue("native version missing", PvxrayBridge.version().isNotBlank())
         PvxrayBridge.initEnvironment(app.filesDir.absolutePath, app.filesDir.absolutePath)
@@ -83,6 +139,7 @@ class PVVpnLifecycleTest {
                     "cycle $cycle: native TUN did not start within 12 seconds",
                     waitFor(12_000L) { PvxrayBridge.isRunning() },
                 )
+                if (cycle == 3) provePacketFlow(listener)
             } finally {
                 val stop = Intent(app, PVVpnService::class.java)
                     .setAction(PVVpnService.ACTION_STOP)
