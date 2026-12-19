@@ -18,6 +18,7 @@ class ProfileRepository {
   static const _selectedKey = 'pvnetwork.selected.v1';
   static const _languageKey = 'pvnetwork.language.v1';
   static const _themeKey = 'pvnetwork.theme.v1';
+  static const _probeKey = 'pvnetwork.probe.v1';
 
   Future<List<PVProfile>> loadProfiles() async {
     final raw = await _storage.read(key: _profilesKey);
@@ -61,6 +62,8 @@ class ProfileRepository {
   Future<void> saveLanguage(String value) => _storage.write(key: _languageKey, value: value);
   Future<String?> loadTheme() => _storage.read(key: _themeKey);
   Future<void> saveTheme(String value) => _storage.write(key: _themeKey, value: value);
+  Future<bool> loadProbes() async => await _storage.read(key: _probeKey) == 'on';
+  Future<void> saveProbes(bool enabled) => _storage.write(key: _probeKey, value: enabled ? 'on' : 'off');
 
   /// Stable ref for one secret field of one profile.
   static String secretRef(String profileId, String field) => '$profileId.$field';

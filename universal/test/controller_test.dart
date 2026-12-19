@@ -89,6 +89,20 @@ PVProfile vlessProfile() => PVProfile(
     );
 
 void main() {
+  test('periodic external requests stay off until enabled and stop on opt-out', () async {
+    final binding = FakeBinding();
+    final adapter = XrayAdapter(binding: binding);
+    await adapter.start(vlessProfile());
+    expect((await adapter.getStatistics()).latencyMs, isNull);
+    expect(binding.delayProbeCalls, 0);
+    adapter.probesEnabled = true;
+    expect((await adapter.getStatistics()).latencyMs, 42);
+    adapter.probesEnabled = false;
+    expect((await adapter.getStatistics()).latencyMs, isNull);
+    expect(binding.delayProbeCalls, 1);
+    await adapter.stop();
+    await adapter.dispose();
+  });
   test('controller refuses profiles whose engine has no adapter', () async {
     final controller = PVController(ProfileRepository(secretStore: InMemorySecretStore()));
     final unsupported = vlessProfile().copyWith(
@@ -241,4 +255,4 @@ void main() {
 }
 
 /// Exposes the adapter constructor with a custom binding for tests.
-XrayAdapter xrayAdapterForTest(XrayMobileBinding binding) => XrayAdapter(binding: binding);
+XrayAdapter xrayAdapterForTest(XrayMobileBinding binding) => XrayAdapter(binding: binding)..probesEnabled = true;

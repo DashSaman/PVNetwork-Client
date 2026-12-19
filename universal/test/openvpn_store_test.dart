@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvpn_flutter/openvpn_flutter.dart';
 import 'package:vpn/controller.dart';
 import 'package:vpn/core/engine/openvpn_adapter.dart';
+import 'package:vpn/core/engine/windows_openvpn_adapter.dart';
 import 'package:vpn/core/engine/windows_xray_binding.dart';
 import 'package:vpn/core/engine/xray_config_builder.dart';
 import 'package:vpn/core/import/profile_detector.dart';
@@ -65,6 +66,37 @@ class FakePlugin extends OpenVPN {
 }
 
 void main() {
+  testWidgets('small Persian screens expose working home and engine settings', (tester) async {
+    tester.view.physicalSize = const Size(360,780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final c = PVController(ProfileRepository());
+    final shop = StoreController(c);
+    await tester.pumpWidget(MaterialApp(home:Directionality(textDirection:TextDirection.rtl,
+      child: AppShell(controller:c,store:shop))));
+    await tester.pumpAndSettle();
+    expect(find.text('انتخاب اتصال'),findsOneWidget);
+    await tester.tap(find.text('اتصال‌ها')); await tester.pumpAndSettle();
+    expect(find.text('هنوز اتصالی اضافه نکرده‌اید'),findsOneWidget);
+    await tester.tap(find.text('تنظیمات')); await tester.pumpAndSettle();
+    expect(find.text('بررسی موتورهای اتصال'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    c.dispose();shop.dispose();
+  });
+  test('Windows OpenVPN credentials cannot close the inline block or inject a directive', () {
+    final parsed = OpenVpnProfile.parse(ovpn);
+    String prepare(String pass) =>
+        WindowsOpenVpnAdapter.prepareConfig(parsed, (username: 'demo', password: pass, keyPassword: ''));
+    expect(prepare('sample'), contains('<auth-user-pass>\ndemo\nsample\n</auth-user-pass>'));
+    for (final bad in ['', 'line\nup program', '</auth-user-pass>', 'abc\rdef', 'a\x00b']) {
+      expect(() => prepare(bad), throwsFormatException);
+    }
+    expect(
+      () => WindowsOpenVpnAdapter.prepareConfig(OpenVpnProfile(ovpn, true, true), null),
+      throwsFormatException,
+    );
+  });
   test('OpenVPN allows inline TLS profiles and rejects scripts, local files and hidden directives', () {
     expect(OpenVpnProfile.parse(ovpn).userPass, isTrue);
     expect(OpenVpnProfile.parse(ovpn.replaceFirst('udp', 'tcp-client')).config, contains('tcp-client'));

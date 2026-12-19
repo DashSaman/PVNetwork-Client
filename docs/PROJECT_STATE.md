@@ -6,6 +6,10 @@ Last updated: 2026-12-20 (+03:30)
 
 ## Current engineering handoff
 
+Follow-up local candidate passed 87 Flutter tests and both Windows helper tests. Windows artifacts uploaded on the preceding commit do not include the new OpenVPN runtime. Theme and navigation language preferences are persisted. Periodic HTTPS latency checks are opt-in. The local APK is a test build using debug signing.
+
+PR run 50538173686 on 3c4b3ed passed the pinned core contract and Linux build. iOS and macOS failed due to an unnamed extension product. See KNOWN_ISSUES.md. A local ARM64 development APK was built with version 0.3.0+30, its v2 signature verified, the two VPN services and native engines were present and all ten native libraries had LOAD alignment of at least 16 KiB. Physical-device checks remain open. The next revision sets explicit Apple product names and adds the Windows OpenVPN runtime.
+
 Universal run [40894658616](https://github.com/DashSaman/PVNetwork-Client/actions/runs/40894658616) failed in Android job 123521482165 at 89423099e6c8d4c234349304ace109e54f6fe874 after Gradle completed. See the failed step and new path check in KNOWN_ISSUES.md. The previous core-only run 35175954590 was for an older revision.
 
 The local candidate passed Dart analysis, 84 Flutter tests, the separate Windows engine test, Go package tests and a VLESS loopback transfer. The Android arm64 native library was built. No production signing, device acceptance, live payment or store submission is represented by those results. Check the latest PR run and [current matrix](MULTIPLATFORM.md) before continuing. Older checkpoints follow.

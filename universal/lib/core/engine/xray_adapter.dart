@@ -29,6 +29,15 @@ class XrayAdapter implements VpnCoreAdapter {
   DateTime? _lastLatencyProbeAt;
   Future<int>? _latencyProbe;
   int _latencyEpoch = 0;
+  bool _probesEnabled = false;
+  set probesEnabled(bool value) {
+    if (_probesEnabled == value) return;
+    _probesEnabled = value;
+    ++_latencyEpoch;
+    _lastLatencyMs = null;
+    _lastLatencyProbeAt = null;
+    _latencyProbe = null;
+  }
   String? _lastError;
 
   /// Control endpoint used by the host UI (generate_204 probe).
@@ -248,7 +257,7 @@ class XrayAdapter implements VpnCoreAdapter {
 
   @override
   Future<VpnCoreStatistics> getStatistics() async {
-    final latency = await _latencyForStatistics();
+    final latency = _probesEnabled ? await _latencyForStatistics() : -1;
     return VpnCoreStatistics(
       uploadBytes: await _binding.queryUplink(),
       downloadBytes: await _binding.queryDownlink(),

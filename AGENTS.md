@@ -2,6 +2,11 @@
 
 ### Current milestone · Multiplatform development · 2026-12-20
 
+- [x] Latest local follow-up passes 87 Flutter tests and 2 Windows helper checks. Test Persian layout, theme/language persistence and the opt-in probe again on hardware.
+
+- [x] Local Android arm64 APK construction, signature, service and library alignment checks. Physical-device acceptance stays open.
+- [~] Follow up run 50538173686, explicitly name both Apple extension products and verify Windows OpenVPN startup from the packaged runtime.
+
 - [x] Record Android output-path regression on PR #1 and change all producer/consumer paths together.
 - [x] Local Dart analysis and 84 tests, Windows helper validation with ten synthetic inputs and native VLESS loopback data transfer.
 - [~] Android OpenVPN and Xray, Windows Xray and RAS, Apple packet tunnel extension and gated store integration. See [platform evidence and gaps](docs/MULTIPLATFORM.md).

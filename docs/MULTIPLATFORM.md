@@ -5,7 +5,7 @@ The Flutter app in `universal` is the integration target. Older Android and sing
 | Target | Integration in this branch | Verification still needed |
 | --- | --- | --- |
 | Android | VpnService with checkout-built Xray, OpenVPN through openvpn_flutter, Play Billing client | APK integrity, launch and native tests, permission denial, packet flow, disconnect, 16 KB pages and signing |
-| Windows x64 | Pipe-controlled pvwin with Wintun, Windows RAS for SSTP, IKEv2 and L2TP/IPsec | Full desktop build, Wintun administrator requirement, credential dialog and route cleanup, OpenVPN integration and signing |
+| Windows x64 | Pipe-controlled Xray and OpenVPN with Wintun, Windows RAS for SSTP, IKEv2 and L2TP/IPsec | Full desktop build, Wintun administrator requirement, credential dialog and route cleanup, device acceptance and signing |
 | iOS | NETunnelProviderManager, embedded OpenVPN packet tunnel and StoreKit client | Unsigned build followed by provisioning, signed device traffic and StoreKit tests. No Xray or WireGuard bridge yet |
 | macOS | Sandboxed app and OpenVPN packet tunnel for the Mac App Store, StoreKit client | Build, matching app and extension profiles, Keychain and routing tests. No Xray or WireGuard bridge yet |
 
@@ -15,9 +15,11 @@ The client distinguishes import support from engine availability. A positive cap
 
 - Xray covers VLESS including REALITY, VMess, Trojan, Shadowsocks and constrained Hysteria2. Android rejects cleartext endpoints and disabled certificate verification. WireGuard support accepts self-contained single-peer full-tunnel configurations with an IPv4 default route and optional IPv6. No hooks or external programs are executed.
 - Use an inline CA, explicit server certificate checks and either an inline certificate/key or interactive credentials for OpenVPN. OpenVPN imports use an allowlist. Check compression and cryptographic policy with the operator before deploying.
+- Windows packages the x64 OpenVPN 2.6.20 executable and libraries in a private subdirectory with Wintun. Its signed MSI is hash-checked and extracted without installation. Encrypted private keys are refused in this path. The offline test runs the packaged executable through the helper and requests its cipher list. It must exit without forwarding native output. Check driver access, socket routing, stop on parent exit and cleanup on a disposable machine before distribution.
 - Enter `sstp://vpn.example.org`, `ikev2://vpn.example.org` or `l2tp-ipsec://vpn.example.org` on Windows. The connection name is randomized. Check for orphaned entries after forced process termination.
 - HTTPS subscription links use explicit download and preview. Up to 256 links are accepted in plain text or Base64. Redirects and HTTP downloads are rejected. This is a snapshot, without scheduled refresh or automatic replacement.
 - Personal imports work without a commercial account. A disclosure and affirmative choice precede profile loading, billing and engine probing.
+- Settings persist navigation language, theme and the optional external latency probe. The probe defaults to off. On Xray, enabling it permits an HTTPS request to Google through the selected outbound at most once per 30 seconds. Local adapter checks do not start a VPN.
 
 ## Build and verification
 

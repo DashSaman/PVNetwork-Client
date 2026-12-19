@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-20 (+03:30)
 
+## Empty Apple extension names on the first multiplatform build
+
+- [Run 50538173686](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50538173686), commit 3c4b3ed3deb5c8718a128c420fe4328d5014de99. Job 155939709247 failed in `Validate and build unsigned iOS` after 84 tests. Xcode reported multiple commands producing an unnamed .appex in Release-iphoneos.
+- Job 155939709036 failed in `Validate and build macOS` after 84 tests. The PVOpenVPN target reported an empty Swift module name.
+- Both errors indicate missing product settings in the xcodeproj-generated extension. Set PRODUCT_NAME and PRODUCT_MODULE_NAME explicitly for all PVOpenVPN configurations. Rebuild both hosts and check that the named extension exists inside each app. A successful unsigned build still needs signed device tests.
+
 ## Android instrumentation artifacts missing after successful compilation
 
 - [Run 40894658616, job 123521482165](https://github.com/DashSaman/PVNetwork-Client/actions/runs/40894658616/job/123521482165) on 89423099e6c8d4c234349304ace109e54f6fe874 failed at `Build test-only native Android instrumentation artifacts`.

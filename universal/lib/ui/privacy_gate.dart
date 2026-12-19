@@ -47,7 +47,7 @@ class _PrivacyGateState extends State<PrivacyGate> {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'برای اتصال، برنامه با مجوز سیستم ترافیک و درخواست‌های DNS را از سرور انتخابی عبور می‌دهد. سرویس‌دهنده می‌تواند IP، زمان اتصال و مقصدها را ببیند. فقط به سروری که به آن اعتماد دارید وصل شوید.\n\nکانفیگ و کلیدها در حافظهٔ امن دستگاه ذخیره می‌شوند. ورود اشتراک، لینک را برای دریافت سرورها به همان میزبان می‌فرستد. آزمون تأخیر Xray از مسیر تونل به Google می‌رسد. برای خرید، شناسهٔ محصول و رسید فروشگاه جهت اعتبارسنجی به پی‌وی‌نتورک ارسال می‌شود. از ترافیک شما برای تبلیغات استفاده نمی‌کنیم.',
+                      'برای اتصال، برنامه با مجوز سیستم ترافیک و درخواست‌های DNS را از سرور انتخابی عبور می‌دهد. سرویس‌دهنده می‌تواند IP، زمان اتصال و مقصدها را ببیند. فقط به سروری که به آن اعتماد دارید وصل شوید.\n\nکانفیگ و کلیدها در حافظهٔ امن دستگاه ذخیره می‌شوند. ورود اشتراک، لینک را برای دریافت سرورها به همان میزبان می‌فرستد. اگر آزمون تأخیر Xray را فعال کنید، برنامه از مسیر تونل به گوگل درخواست می‌فرستد. برای خرید، شناسهٔ محصول و رسید فروشگاه جهت اعتبارسنجی به پی‌وی‌نتورک ارسال می‌شود. از ترافیک شما برای تبلیغات استفاده نمی‌کنیم.',
                       textDirection: TextDirection.rtl,
                     ),
                     const Divider(height: 28),
@@ -57,7 +57,7 @@ class _PrivacyGateState extends State<PrivacyGate> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'PVNetwork uses Android VpnService or your system VPN to route traffic and DNS through your selected server. Its operator can see your IP, connection times and destinations. Choose a trusted server.\n\nProfiles and keys use secure device storage. Subscription downloads contact the URL you enter. Xray latency checks contact Google through the tunnel. Purchases send your product ID and store receipt to PVNetwork for verification. Traffic is never used for advertising.',
+                      'PVNetwork uses Android VpnService or your system VPN to route traffic and DNS through your selected server. Its operator can see your IP, connection times and destinations. Choose a trusted server.\n\nProfiles and keys use secure device storage. Subscription downloads contact the URL you enter. Optional Xray latency checks contact Google through the tunnel only when enabled. Purchases send your product ID and store receipt to PVNetwork for verification. Traffic is never used for advertising.',
                     ),
                     const SizedBox(height: 18),
                     if (error) const Text('Could not access secure storage. Please retry.'),

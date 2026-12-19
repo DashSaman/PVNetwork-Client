@@ -198,6 +198,13 @@ jobs:
           Invoke-WebRequest 'https://www.wintun.net/builds/wintun-0.14.1.zip' -OutFile wintun.zip
           if ((Get-FileHash wintun.zip).Hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') { throw 'Wintun hash mismatch' }
           Expand-Archive wintun.zip win
+          Invoke-WebRequest 'https://build.openvpn.net/downloads/releases/OpenVPN-2.6.20-I001-amd64.msi' -OutFile openvpn.msi
+          if ((Get-AuthenticodeSignature openvpn.msi).Status -ne 'Valid') { throw 'Invalid OpenVPN signature' }
+          python -m pip install --disable-pip-version-check olefile==0.47
+          if ($LASTEXITCODE) { exit 1 }
+          python ../../scripts/stage_windows_openvpn.py openvpn.msi openvpn
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item win/wintun/bin/amd64/wintun.dll openvpn/wintun.dll
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.4'
@@ -239,6 +246,7 @@ jobs:
           $release = 'buildhost\build\windows\x64\runner\Release'
           Copy-Item core\xray-mobile\pvwin.exe,core\xray-mobile\win\wintun\bin\amd64\wintun.dll $release
           Copy-Item core\xray-mobile\win\wintun\LICENSE.txt "$release\Wintun-LICENSE.txt"
+          Copy-Item -Recurse core/xray-mobile/openvpn "$release/openvpn"
           Compress-Archive -Path buildhost\build\windows\x64\runner\Release\* -DestinationPath dist\PVNetwork-Windows-x64-dev.zip -Force
       - uses: actions/upload-artifact@v4
         with:

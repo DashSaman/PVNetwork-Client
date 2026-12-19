@@ -65,4 +65,12 @@ func serve(input io.Reader, output io.Writer) {
 		}
 	}
 }
-func main() { serve(os.Stdin, os.Stdout) }
+func main() {
+	if len(os.Args) == 2 && os.Args[1] == "openvpn" {
+		if openVPN(os.Stdin, os.Stdout) != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	serve(os.Stdin, os.Stdout)
+}

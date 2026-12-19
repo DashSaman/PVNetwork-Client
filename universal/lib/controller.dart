@@ -50,6 +50,28 @@ class PVController extends ChangeNotifier {
   }
 
   final ProfileRepository repository;
+  final preferences = ValueNotifier<({String theme, String language, bool probes})>(
+    (theme: 'dark', language: 'system', probes: false),
+  );
+  Future<void> updatePreferences({String? theme, String? language, bool? probes}) async {
+    if (theme != null) await repository.saveTheme(theme);
+    if (language != null) await repository.saveLanguage(language);
+    if (probes != null) await repository.saveProbes(probes);
+    final old = preferences.value;
+    _applyPreferences(theme ?? old.theme, language ?? old.language, probes ?? old.probes);
+  }
+
+  void _applyPreferences(String? theme, String? language, bool probes) {
+    final core = registry['xray-core'];
+    if (core is XrayAdapter) core.probesEnabled = probes;
+    preferences.value = (
+      theme: const {'light','dark','system'}.contains(theme) ? theme! : 'dark',
+      language: const {'fa','en','system'}.contains(language) ? language! : 'system',
+      probes: probes,
+    );
+    if (!probes) stats = null;
+    _notify();
+  }
   final EngineRegistry registry;
   late final VpnCoreAdapter _defaultAdapter;
   VpnCoreAdapter? _activeAdapter;
@@ -83,6 +105,7 @@ class PVController extends ChangeNotifier {
       profile == null ? null : registry.forProfile(profile);
 
   final Map<String, Set<String>> _available = {};
+  List<String> protocolsFor(String id) => (_available[id] ?? const <String>{}).toList()..sort();
   /// Null while the OS capability check is pending. This says nothing about
   /// the validity or reachability of a particular server.
   bool? hasEngine(PVProfile profile) {
@@ -140,6 +163,7 @@ class PVController extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    _applyPreferences(await repository.loadTheme(), await repository.loadLanguage(), await repository.loadProbes());
     final loaded = await repository.loadProfiles();
     profiles
       ..clear()
@@ -410,6 +434,7 @@ class PVController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    preferences.dispose();
     ++_intentGeneration;
     _statsTimer?.cancel();
     final subscription = _adapterSubscription;

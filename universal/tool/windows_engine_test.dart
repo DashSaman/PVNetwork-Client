@@ -8,6 +8,17 @@ import 'package:vpn/core/engine/xray_config_builder.dart';
 import 'package:vpn/core/import/profile_detector.dart';
 
 void main() {
+  test('bundled OpenVPN parses stdin and exits without opening a tunnel or forwarding logs', () async {
+    final bin = Directory(Platform.environment['PV_WIN_BIN']!).absolute;
+    final p = await Process.start('${bin.path}/pvwin.exe', ['openvpn'], workingDirectory: bin.path);
+    final out = p.stdout.transform(utf8.decoder).join();
+    final err = p.stderr.transform(utf8.decoder).join();
+    p.stdin.writeln(jsonEncode('client\n<auth-user-pass>\nexample\nfake\n</auth-user-pass>\nshow-ciphers\n'));
+    await p.stdin.close();
+    expect(await p.exitCode.timeout(const Duration(seconds: 12)), 0);
+    expect(await out, isEmpty);
+    expect(await err, isEmpty);
+  });
   test('Windows helper accepts eight fixtures, WireGuard and Hysteria2 and closes on stop', () async {
     final b = WindowsXrayBinding(directory: Directory(Platform.environment['PV_WIN_BIN']!).absolute);
     expect(await b.isAvailable(), isTrue);
