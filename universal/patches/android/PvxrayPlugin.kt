@@ -120,7 +120,11 @@ object PvxrayPlugin : MethodChannel.MethodCallHandler {
                     val intent = Intent(appContext, PVVpnService::class.java)
                         .setAction(PVVpnService.ACTION_START)
                         .putExtra(PVVpnService.EXTRA_CONFIG, config)
-                    appContext!!.startForegroundService(intent)
+                    if (android.os.Build.VERSION.SDK_INT >= 26) {
+                        appContext!!.startForegroundService(intent)
+                    } else {
+                        appContext!!.startService(intent)
+                    }
                 }
                 "stop" -> {
                     if (pendingStop != null) {

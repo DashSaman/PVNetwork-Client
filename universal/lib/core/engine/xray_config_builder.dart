@@ -46,7 +46,7 @@ class XrayConfigBuilder {
 
   String build(PVProfile p) => const JsonEncoder.withIndent('  ').convert(buildMap(p));
 
-  Map<String, dynamic> buildMap(PVProfile p) {
+  Map<String, dynamic> buildMap(PVProfile p, {bool android = false}) {
     if (p.subscriptionUrl != null || p.sourceType == 'subscription') {
       throw const FormatException('Update the subscription and choose a server first.');
     }
@@ -68,7 +68,13 @@ class XrayConfigBuilder {
         {
           'tag': 'tun-in',
           'protocol': 'tun',
-          'settings': {'mtu': 1500, 'userLevel': 0},
+          'settings': {
+            // Android supplies a VpnService fd. An empty name makes the
+            // pinned parser enumerate interfaces via restricted netlink.
+            if (android) 'name': 'pvnetwork0',
+            'mtu': 1500,
+            'userLevel': 0,
+          },
           'sniffing': {'enabled': true, 'destOverride': ['http', 'tls']},
         },
       ],

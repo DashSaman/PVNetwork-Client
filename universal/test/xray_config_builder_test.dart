@@ -20,6 +20,15 @@ Map<String, dynamic> parse(PVProfile p) => jsonDecode(const XrayConfigBuilder().
 void main() {
   const builder = XrayConfigBuilder();
 
+  test('Android uses the VpnService descriptor without automatic interface discovery', () {
+    final p = profile('trojan://pw@t.example.com:443');
+    final mobile = builder.buildMap(p, android: true)['inbounds'].single;
+    expect(mobile['protocol'], 'tun');
+    expect(mobile['settings']['name'], 'pvnetwork0');
+    expect(mobile['settings']['autoOutboundsInterface'], isNull);
+    expect(builder.buildMap(p)['inbounds'].single['settings'].containsKey('name'), isFalse);
+  });
+
   test('never exposes an unauthenticated localhost HTTP proxy', () {
     final cfg = parse(profile('trojan://pw@t.example.com:443'));
     final inbounds = (cfg['inbounds'] as List).cast<Map>();

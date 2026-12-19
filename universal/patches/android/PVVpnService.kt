@@ -84,11 +84,13 @@ class PVVpnService : VpnService() {
         main.postDelayed(deadline, START_DEADLINE_MS)
 
         worker.execute {
+            var stage = "core-state"
             try {
                 if (destroying || generation != epoch) return@execute
                 if (PvxrayBridge.isRunning()) {
                     throw IllegalStateException("A VPN core session is already running")
                 }
+                stage = "vpn-establish"
                 val descriptor = Builder()
                     .setSession("PVNetwork")
                     .setMtu(1500)
@@ -110,6 +112,7 @@ class PVVpnService : VpnService() {
                 }
                 // Do not use detachFd(): Go's AndroidTun.Close does not
                 // close the caller-supplied fd. Java retains ownership.
+                stage = "core-start"
                 PvxrayBridge.start(config, descriptor.fd)
                 if (destroying || generation != epoch) {
                     cleanupNative()
@@ -121,7 +124,9 @@ class PVVpnService : VpnService() {
                         PvxrayPlugin.reportStartSuccess()
                     }
                 }
-            } catch (_: Throwable) {
+            } catch (failure: Throwable) {
+                // Never log native messages, stack traces or configuration.
+                android.util.Log.e("PVNetworkTunnel", "Failed at $stage (${failure.javaClass.simpleName})")
                 cleanupNative()
                 main.post {
                     if (!destroying && generation == epoch) {

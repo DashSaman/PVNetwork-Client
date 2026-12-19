@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-20 (+03:30)
 
+## API 35 emulator TUN startup
+
+- [Run 50540217435](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50540217435), job 155950478165, commit 8298e930a5266b97ded40705001e10d2860d9a34. Step `Install and smoke-test actual Android APK` passed release APK installation and launch. The instrumentation APK did not observe a running core within 12 seconds on cycle 1. No exception detail was reported by the service.
+- Hypothesis: the pinned core's infra/conf/tun.go GetAvailableTunName calls net.Interfaces for an unnamed TUN. Android may deny route netlink access. Android already supplies the fd, so specify a name in both the generated Android configuration and the synthetic fixture. Leave Windows adapter naming intact. Mirror normal environment initialization, compare legacy parser behavior, and emit only a stage and exception class on service failure. API 24–25 must use startService.
+- Check the next emulator log for the legacy parser marker and three complete start/stop cycles. No increase to the deadline or weakening of assertions. Real endpoint traffic, DNS, IPv6 and recovery remain unverified.
+
 ## Apple extension system framework linkage
 
 - [Run 50539222112](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50539222112), commit 77e126a8dc532d653c0648a2160e66660f6ed2e0. Job 155943077744 failed at `Validate and build unsigned iOS` after 87 tests. The empty extension name was resolved. The linker then reported undefined UIDevice and SCNetworkReachability symbols.

@@ -26,7 +26,7 @@ class PVVpnLifecycleTest {
         {
           "log": {"loglevel":"warning"},
           "inbounds": [
-            {"tag":"tun-in","protocol":"tun","settings":{"mtu":1500,"userLevel":0}}
+            {"tag":"tun-in","protocol":"tun","settings":{"name":"pvnetwork0","mtu":1500,"userLevel":0}}
           ],
           "outbounds": [
             {"tag":"proxy","protocol":"freedom","settings":{}}
@@ -47,6 +47,16 @@ class PVVpnLifecycleTest {
     fun actualNativeTunCanStartStopAndRestartWithoutStaleState() {
         assertTrue("native pvxray was not linked", PvxrayBridge.available)
         assertTrue("native version missing", PvxrayBridge.version().isNotBlank())
+        PvxrayBridge.initEnvironment(app.filesDir.absolutePath, app.filesDir.absolutePath)
+        // The only inputs here are the fixed synthetic literals above.
+        // Compare with the old unnamed configuration to isolate a parser
+        // failure from an Android VpnService or TUN failure.
+        val unnamed = config.replace("\"name\":\"pvnetwork0\",", "")
+        val legacyError = runCatching { PvxrayBridge.validate(unnamed) }.exceptionOrNull()
+        if (legacyError?.message?.contains("fail to get system interface information") == true) {
+            android.util.Log.i("PVNetworkTest", "Unnamed TUN rejected during interface enumeration")
+        }
+        PvxrayBridge.validate(config)
         assertNull(
             "VPN permission missing; grant ACTIVATE_VPN only on the disposable emulator",
             VpnService.prepare(app),

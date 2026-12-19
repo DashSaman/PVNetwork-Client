@@ -2,13 +2,15 @@
 
 ### Current milestone · Multiplatform development · 2026-12-20
 
+- [x] Run 50540217435 built all four requested development targets. Both Apple app archives contain the OpenVPN extension. Android APK install and process launch passed on API 35.
+- [~] Android TUN cycle 1 timed out on the same run. Retest the explicit Android interface name, parser diagnostic and three real start/stop cycles. External traffic and device checks remain open.
 - [x] Windows x64 with bundled OpenVPN packaged by run 50539222112. Local launcher packaging test passed on Flutter's Apple and Windows templates.
-- [ ] Confirm extension links, new host icons and device behavior on the current revision.
+- [ ] Confirm native icons and device behavior on physical hardware.
 
 - [x] Local Android debug and instrumentation APKs compiled under the redirected Flutter output directory. Execution on an emulator is a separate check.
-- [~] Apple linker errors observed on run 50539222112. Verify framework linkage on the next CI run.
+- [x] Apple linker errors observed on run 50539222112 resolved in run 50540217435.
 
-- [x] Latest local follow-up passes 87 Flutter tests and 2 Windows helper checks. Test Persian layout, theme/language persistence and the opt-in probe again on hardware.
+- [x] Local Android follow-up passes 88 Flutter tests. Two Windows helper checks passed on 8298e93. Test Persian layout, theme/language persistence and the opt-in probe again on hardware.
 
 - [x] Local Android arm64 APK construction, signature, service and library alignment checks. Physical-device acceptance stays open.
 - [~] Follow up run 50538173686, explicitly name both Apple extension products and verify Windows OpenVPN startup from the packaged runtime.

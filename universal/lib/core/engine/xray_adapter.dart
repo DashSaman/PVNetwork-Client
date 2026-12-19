@@ -116,7 +116,7 @@ class XrayAdapter implements VpnCoreAdapter {
 
   @override
   Future<String> generateConfig(PVProfile profile) async {
-    final config = _builder.buildMap(await normalizeProfile(profile));
+    final config = _builder.buildMap(await normalizeProfile(profile), android: Platform.isAndroid);
     if (Platform.isAndroid || Platform.isIOS) enforceEncryptedEndpoint(config);
     return jsonEncode(config);
   }

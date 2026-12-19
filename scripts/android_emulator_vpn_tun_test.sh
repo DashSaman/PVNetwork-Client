@@ -27,6 +27,7 @@ set +e
 adb shell am instrument -w "$RUNNER" | tee /tmp/pvnetwork-vpn-instrumentation.txt
 result="${PIPESTATUS[0]}"
 set -e
+adb logcat -d -s PVNetworkTest:I PVNetworkTunnel:E || true
 if [[ "$result" -ne 0 ]] ||
    ! grep -Eq '^OK \(1 test\)' /tmp/pvnetwork-vpn-instrumentation.txt ||
    grep -Eq '^FAILURES!|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg' /tmp/pvnetwork-vpn-instrumentation.txt; then
