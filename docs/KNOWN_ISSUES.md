@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-20 (+03:30)
 
+## Apple extension system framework linkage
+
+- [Run 50539222112](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50539222112), commit 77e126a8dc532d653c0648a2160e66660f6ed2e0. Job 155943077744 failed at `Validate and build unsigned iOS` after 87 tests. The empty extension name was resolved. The linker then reported undefined UIDevice and SCNetworkReachability symbols.
+- macOS job 155943077517 at the same commit failed in `Validate and build macOS`. The PVOpenVPN linker reported unresolved SCNetworkReachability symbols from OpenVPNAdapter.o for x86_64.
+- OpenVPNAdapter is linked statically. Add explicit SystemConfiguration and NetworkExtension framework flags to both extension targets and UIKit on iOS. Check the actual Xcode link step and embedded extension directory on the next CI build.
+
 ## Empty Apple extension names on the first multiplatform build
 
 - [Run 50538173686](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50538173686), commit 3c4b3ed3deb5c8718a128c420fe4328d5014de99. Job 155939709247 failed in `Validate and build unsigned iOS` after 84 tests. Xcode reported multiple commands producing an unnamed .appex in Release-iphoneos.

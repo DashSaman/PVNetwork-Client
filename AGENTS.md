@@ -2,6 +2,12 @@
 
 ### Current milestone · Multiplatform development · 2026-12-20
 
+- [x] Windows x64 with bundled OpenVPN packaged by run 50539222112. Local launcher packaging test passed on Flutter's Apple and Windows templates.
+- [ ] Confirm extension links, new host icons and device behavior on the current revision.
+
+- [x] Local Android debug and instrumentation APKs compiled under the redirected Flutter output directory. Execution on an emulator is a separate check.
+- [~] Apple linker errors observed on run 50539222112. Verify framework linkage on the next CI run.
+
 - [x] Latest local follow-up passes 87 Flutter tests and 2 Windows helper checks. Test Persian layout, theme/language persistence and the opt-in probe again on hardware.
 
 - [x] Local Android arm64 APK construction, signature, service and library alignment checks. Physical-device acceptance stays open.

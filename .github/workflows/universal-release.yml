@@ -238,6 +238,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           flutter test tool/windows_engine_test.dart
           if ($LASTEXITCODE) { exit 1 }
+          flutter test tool/package_icons_test.dart
+          if ($LASTEXITCODE) { exit 1 }
           flutter build windows --release
       - name: Package Windows
         shell: pwsh
@@ -311,6 +313,7 @@ jobs:
           cp -R universal/lib buildhost/lib
           cp -R universal/test buildhost/test
           cp universal/pubspec.yaml universal/pubspec.lock buildhost/
+          cp -R universal/tool buildhost/tool
           ruby scripts/setup_ios.rb buildhost/macos
       - name: Validate and build macOS
         working-directory: buildhost
@@ -318,6 +321,7 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+          flutter test tool/package_icons_test.dart
           flutter build macos --release
       - name: Package macOS
         run: |
@@ -350,6 +354,7 @@ jobs:
           cp -R universal/test buildhost/test
           cp universal/pubspec.yaml universal/pubspec.lock buildhost/
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName PVNetwork" buildhost/ios/Runner/Info.plist || true
+          cp -R universal/tool buildhost/tool
           ruby scripts/setup_ios.rb buildhost/ios
       - name: Validate and build unsigned iOS
         working-directory: buildhost
@@ -357,6 +362,7 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+          flutter test tool/package_icons_test.dart
           flutter build ios --release --no-codesign
           test -d build/ios/iphoneos/Runner.app/PlugIns/PVOpenVPN.appex
       - name: Package unsigned iOS

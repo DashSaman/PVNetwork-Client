@@ -6,6 +6,10 @@ Last updated: 2026-12-20 (+03:30)
 
 ## Current engineering handoff
 
+The Windows x64 package with embedded OpenVPN was uploaded as artifact 17330244259 in run 50539222112. The macOS extension reported missing SCNetworkReachability references in the same run. The follow-up links the missing frameworks and builds Apple and Windows icons from the product's existing vector painter. The local packaging test decoded all generated icon sizes. Verify both Apple builds and the Android emulator separately on the new revision.
+
+Run 50539222112 on 77e126a progressed beyond Apple product naming. Xcode reported missing system framework symbols during iOS linking. The follow-up explicitly links frameworks in the extension. Locally the Android debug APK and instrumentation APK built in 225 tasks under the expected Flutter output folder. No device traffic result is implied.
+
 Follow-up local candidate passed 87 Flutter tests and both Windows helper tests. Windows artifacts uploaded on the preceding commit do not include the new OpenVPN runtime. Theme and navigation language preferences are persisted. Periodic HTTPS latency checks are opt-in. The local APK is a test build using debug signing.
 
 PR run 50538173686 on 3c4b3ed passed the pinned core contract and Linux build. iOS and macOS failed due to an unnamed extension product. See KNOWN_ISSUES.md. A local ARM64 development APK was built with version 0.3.0+30, its v2 signature verified, the two VPN services and native engines were present and all ten native libraries had LOAD alignment of at least 16 KiB. Physical-device checks remain open. The next revision sets explicit Apple product names and adds the Windows OpenVPN runtime.

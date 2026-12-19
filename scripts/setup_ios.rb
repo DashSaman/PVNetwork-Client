@@ -75,6 +75,12 @@ ext.build_configurations.each do |cfg|
     'APPLICATION_EXTENSION_API_ONLY'=>'YES', 'CURRENT_PROJECT_VERSION'=>'30','MARKETING_VERSION'=>'0.3.0',
     'GENERATE_INFOPLIST_FILE'=>'NO')
   cfg.build_settings['TARGETED_DEVICE_FAMILY'] = '1,2' unless mac
+  # OpenVPNAdapter is a static Swift package. Its Objective-C objects refer to
+  # reachability and device APIs that must be resolved by the final extension.
+  frameworks = %w[SystemConfiguration NetworkExtension]
+  frameworks << 'UIKit' unless mac
+  cfg.build_settings['OTHER_LDFLAGS'] = ['$(inherited)'] +
+    frameworks.flat_map { |name| ['-framework', name] }
 end
 objects = Xcodeproj::Project::Object
 pkg = project.new(objects::XCRemoteSwiftPackageReference)
