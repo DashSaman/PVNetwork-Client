@@ -268,7 +268,8 @@ class HomePage extends StatelessWidget {
             key: const ValueKey('main-action'),
             onPressed: stopping ? null : toggle,
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(66),
+              minimumSize: const Size.fromHeight(80),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               foregroundColor: connected
                   ? (dark ? const Color(0xff112921) : Colors.white)
                   : const Color(0xff211b10),
@@ -290,7 +291,7 @@ class HomePage extends StatelessWidget {
                       : unavailable
                       ? Icons.dns_outlined
                       : Icons.power_settings_new_rounded,
-                  size: 29,
+                  size: 35,
                 ),
                 const SizedBox(width: 10),
                 Flexible(
@@ -298,7 +299,7 @@ class HomePage extends StatelessWidget {
                     action,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 21,
+                      fontSize: 23,
                       fontWeight: FontWeight.w800,
                       height: 1.4,
                     ),
@@ -557,7 +558,14 @@ class HomePage extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(radius: 17, child: Text(t('${i + 1}', '۱۲۳۴'[i]))),
+              CircleAvatar(
+                radius: 17,
+                child: Text(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? '۱۲۳۴'[i]
+                      : '${i + 1}',
+                ),
+              ),
               const SizedBox(width: 14),
               Expanded(child: Text(steps[i])),
             ],

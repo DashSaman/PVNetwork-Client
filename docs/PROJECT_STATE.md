@@ -1,10 +1,14 @@
 # PVNetwork Project State
 
-PVNetwork version: `0.5.0-dev`
+PVNetwork version: `0.6.0-dev`
 Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
 Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
+
+[Run 52882283658](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52882283658) at 4bd94ab completed all seven jobs including the extension version checks. Build 33 adds Persian, English, Arabic, Russian and Simplified Chinese, a larger primary action, and a manual country selector for Xray routing. See [interface and routing](UI_DESIGN.md) and [distribution channels](MOBILE_PPP_AND_SALES.md). The language choice never enables direct routing. Verify fresh binaries before relying on these changes.
+
+## Prior build history
 
 The [next macOS build](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52881485152/job/163711108386) passed both PPP loopback rounds and all three Swift/Go cycles. Its archive failed our independent extension version comparison. Both Apple hosts now derive versions from the copied Flutter manifest and check the compiled app and extension plists before upload. Use only a later matched archive.
 

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../controller.dart';
-import '../core/security/safe_error.dart';
 import '../core/import/subscription.dart';
 import 'page_frame.dart';
 
@@ -460,9 +459,9 @@ Future<void> showSubscriptionDialog(
                           scrollable: true,
                           title: Text(
                             t(
-                              'Import ${incoming.length} servers?',
-                              '${incoming.length} سرور اضافه شود؟',
-                            ),
+                              'Import {n} servers?',
+                              '{n} سرور اضافه شود؟',
+                            ).replaceAll('{n}', incoming.length.toString()),
                           ),
                           content: SingleChildScrollView(
                             child: Column(
@@ -480,9 +479,9 @@ Future<void> showSubscriptionDialog(
                                 if (unavailable > 0)
                                   Text(
                                     t(
-                                      '$unavailable can only be saved on this device.',
-                                      '$unavailable مورد روی این دستگاه فقط ذخیره می‌شود.',
-                                    ),
+                                      '{n} can only be saved on this device.',
+                                      '{n} مورد روی این دستگاه فقط ذخیره می‌شود.',
+                                    ).replaceAll('{n}', unavailable.toString()),
                                   ),
                                 const SizedBox(height: 12),
                                 Text(
@@ -543,13 +542,17 @@ void _error(BuildContext context, Object error) {
       scrollable: true,
       title: Text(labelFor(context, 'Could not add server', 'سرور اضافه نشد')),
       content: Text(
-        labelFor(
-          context,
-          safeVpnError(error),
-          error is FormatException
-              ? 'لینک یا فایل کامل نیست. آن را دوباره از سرویس‌دهنده بگیرید.'
-              : 'لینک معتبر HTTPS، دسترسی به اینترنت و تنظیمات دستگاه را بررسی کنید.',
-        ),
+        error is FormatException
+            ? labelFor(
+                context,
+                'Check the link or file with your provider.',
+                'لینک یا فایل کامل نیست. آن را دوباره از سرویس‌دهنده بگیرید.',
+              )
+            : labelFor(
+                context,
+                'Check the HTTPS link, internet access and device settings.',
+                'لینک معتبر HTTPS، دسترسی به اینترنت و تنظیمات دستگاه را بررسی کنید.',
+              ),
       ),
       actions: [
         TextButton(

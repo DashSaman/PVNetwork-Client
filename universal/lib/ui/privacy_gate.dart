@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'brand_mark.dart';
+import 'messages.dart';
 
 /// No profile access, billing or VPN permission until explicit consent.
 /// The language selector is local until the user accepts.
@@ -19,7 +20,7 @@ class PrivacyGate extends StatefulWidget {
 
 class _PrivacyGateState extends State<PrivacyGate> {
   bool accepted = false, declined = false, saving = false, error = false;
-  bool? localPersian;
+  String? localLanguage;
   Future<void> proceed() async {
     if (saving) return;
     setState(() {
@@ -27,8 +28,8 @@ class _PrivacyGateState extends State<PrivacyGate> {
       error = false;
     });
     try {
-      if (localPersian != null) {
-        await widget.onLanguage?.call(localPersian! ? 'fa' : 'en');
+      if (localLanguage != null) {
+        await widget.onLanguage?.call(localLanguage!);
       }
       await widget.accept();
       if (mounted) setState(() => accepted = true);
@@ -45,8 +46,9 @@ class _PrivacyGateState extends State<PrivacyGate> {
   @override
   Widget build(BuildContext context) {
     if (accepted) return widget.child;
-    final fa = localPersian ?? Directionality.of(context) == TextDirection.rtl;
-    String t(String en, String persian) => fa ? persian : en;
+    final language = localLanguage ?? appLanguage(context);
+    final rtl = language == 'fa' || language == 'ar';
+    String t(String en, String persian) => translated(language, en, persian);
     final theme = Theme.of(context);
     final s = theme.colorScheme;
     Widget point(IconData icon, String name, String text) => Padding(
@@ -76,7 +78,7 @@ class _PrivacyGateState extends State<PrivacyGate> {
       ),
     );
     return Directionality(
-      textDirection: fa ? TextDirection.rtl : TextDirection.ltr,
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         backgroundColor: s.surface,
         body: SafeArea(
@@ -92,15 +94,39 @@ class _PrivacyGateState extends State<PrivacyGate> {
                       textDirection: TextDirection.ltr,
                       children: [
                         const Expanded(child: Wordmark()),
-                        TextButton(
-                          onPressed: saving
-                              ? null
-                              : () => setState(() => localPersian = !fa),
-                          child: Text(
-                            t('فارسی', 'English'),
-                            textDirection: fa
-                                ? TextDirection.ltr
-                                : TextDirection.rtl,
+                        PopupMenuButton<String>(
+                          key: const ValueKey('first-language'),
+                          enabled: !saving,
+                          tooltip: t('Language', 'زبان برنامه'),
+                          initialValue: language,
+                          onSelected: (value) =>
+                              setState(() => localLanguage = value),
+                          itemBuilder: (_) => [
+                            for (final item in languageNames.entries)
+                              CheckedPopupMenuItem(
+                                value: item.key,
+                                checked: item.key == language,
+                                child: Text(item.value),
+                              ),
+                          ],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 14,
+                              horizontal: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.language_rounded),
+                                const SizedBox(width: 6),
+                                Text(
+                                  languageNames[language]!,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -134,8 +160,8 @@ class _PrivacyGateState extends State<PrivacyGate> {
                         Icons.shield_outlined,
                         t('VPN access', 'اجازهٔ اتصال'),
                         t(
-                          'With your permission, Android VpnService or your system VPN routes traffic and DNS through your chosen server. The provider may see your IP, connection times and destinations. Use a provider you trust. We don’t use traffic for ads.',
-                          'با اجازهٔ شما، سرویس VPN دستگاه، ترافیک و درخواست‌های DNS را از سرور انتخابی عبور می‌دهد. سرویس‌دهنده ممکن است IP، زمان اتصال و مقصدها را ببیند. تنها به سروری که به آن اعتماد دارید وصل شوید. از ترافیک شما برای تبلیغات استفاده نمی‌کنیم.',
+                          'With your permission, Android VpnService or your system VPN routes internet traffic and DNS through your server. It may see your IP, connection times and destinations. Optional direct routes expose your IP to those sites. Use a trusted provider. We don’t use traffic for ads.',
+                          'با اجازهٔ شما، سرویس VPN دستگاه، اینترنت و DNS را از سرور انتخابی عبور می‌دهد. سرویس‌دهنده ممکن است IP، زمان اتصال و مقصدها را ببیند. اگر مسیر مستقیم را فعال کنید، آن سایت‌ها IP واقعی شما را می‌بینند. از سرور مطمئن استفاده کنید. از ترافیک شما برای تبلیغات استفاده نمی‌کنیم.',
                         ),
                       ),
                       point(

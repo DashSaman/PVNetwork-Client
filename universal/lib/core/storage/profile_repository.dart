@@ -17,6 +17,7 @@ class ProfileRepository {
   static const _profilesKey = 'pvnetwork.profiles.v1';
   static const _selectedKey = 'pvnetwork.selected.v1';
   static const _languageKey = 'pvnetwork.language.v1';
+  static const _regionKey = 'pvnetwork.directRegion.v1';
   static const _themeKey = 'pvnetwork.theme.v1';
   static const _probeKey = 'pvnetwork.probe.v1';
 
@@ -59,6 +60,8 @@ class ProfileRepository {
       : _storage.write(key: _selectedKey, value: id);
 
   Future<String?> loadLanguage() => _storage.read(key: _languageKey);
+  Future<String?> loadRegion() => _storage.read(key: _regionKey);
+  Future<void> saveRegion(String value) => _storage.write(key: _regionKey, value: value);
   Future<void> saveLanguage(String value) => _storage.write(key: _languageKey, value: value);
   Future<String?> loadTheme() => _storage.read(key: _themeKey);
   Future<void> saveTheme(String value) => _storage.write(key: _themeKey, value: value);

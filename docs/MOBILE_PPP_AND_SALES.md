@@ -1,4 +1,4 @@
-# PVNetwork 0.5.0 development build
+# PVNetwork 0.6.0 development build
 
 ## Connections
 
@@ -11,6 +11,6 @@ Android stages the bridge before gomobile bind. Apple uses scripts/build_packet.
 ## Sales
 
 - Configure a verified HTTPS origin with `--dart-define=PV_STORE_ORIGIN=https://store.example.org` for account, product, receipt and restore flows. Replace the example with the publisher's service. Actual prices and availability come from the configured catalog and storefront. Missing configuration leaves direct profile import available.
-- For a privately distributed Android APK, Windows or macOS build only, set both `PV_DIRECT_DISTRIBUTION=true` and `PV_TELEGRAM_SALES` as Dart build defines. The latter is a verified public Telegram username without a URL, query or login data. The internal workflow reads the repository variable of that name. Changes require a rebuild. No username is embedded by default.
+- For a privately distributed Android APK, Windows or macOS build only, use `PV_DIRECT_DISTRIBUTION=true` and `PV_TELEGRAM_SALES=pvnetwork_bot` as Dart build defines. The internal workflow uses this sales bot unless the publisher sets a different PV_TELEGRAM_SALES repository variable. The public channel is separate. Changes require a rebuild. Plain builds omit both flags.
 - In the direct build, the order button opens only the fixed HTTPS t.me address, with no imported URL, account ID, plan, VPN password or receipt. If the OS cannot open it, the user can copy the link. Returning from Telegram never grants an entitlement. The customer enters their purchased subscription link.
 - For App Store or Google Play packaging omit both direct-sale defines. The iOS client always suppresses Telegram. Review applicable [Apple](https://developer.apple.com/app-store/review/guidelines/) and [Google Play](https://support.google.com/googleplay/android-developer/answer/9858738) requirements for each launch market. Store billing requires actual merchant accounts and server-side validation.

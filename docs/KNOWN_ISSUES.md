@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Regional routing and launch scope
+
+Run 52882283658 at 4bd94ab passed all jobs, including Android emulator job 163719335743 after the service teardown change, and the two Apple version gates. Build 33 requires a new run. The old Iran rule referenced an unbundled geoip.dat. The new selector uses an embedded CC0 snapshot. Country registration and domain suffixes cannot guarantee physical location, particularly for CDNs and shared hosting. No automatic updates or country overrides from subscriptions. Confirm actual public egress on signed hardware. iOS and store builds exclude external purchasing. Testing the sales link with a captured URI does not confirm order fulfilment.
+
 ## Extension version consistency
 
 Run 52881485152, SHA 68e377570691ca31f9f1abb8e01d3034ded33ca6, macOS job 163711108386, artifact 18294384024. The compile job passed but local inspection failed at the CFBundleShortVersionString equality assertion. The app reported 0.5.0+32 while its packet tunnel reported 0.4.0+31. The shared Apple host generator hard-coded the earlier values. Read both fields from the actual Flutter host manifest and verify the compiled plists on both Apple platforms before packaging. Rebuild all targets and re-run the independent artifact checks.

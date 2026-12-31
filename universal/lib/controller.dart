@@ -58,23 +58,29 @@ class PVController extends ChangeNotifier {
   }
 
   final ProfileRepository repository;
-  final preferences = ValueNotifier<({String theme, String language, bool probes})>(
-    (theme: 'light', language: 'system', probes: false),
+  final preferences = ValueNotifier<({String theme, String language, bool probes, String region})>(
+    (theme: 'light', language: 'system', probes: false, region: 'off'),
   );
-  Future<void> updatePreferences({String? theme, String? language, bool? probes}) async {
+  Future<void> updatePreferences({String? theme, String? language, bool? probes, String? region}) async {
     if (theme != null) await repository.saveTheme(theme);
     if (language != null) await repository.saveLanguage(language);
     if (probes != null) await repository.saveProbes(probes);
+    if (region != null) await repository.saveRegion(region);
     final old = preferences.value;
-    _applyPreferences(theme ?? old.theme, language ?? old.language, probes ?? old.probes);
+    _applyPreferences(theme ?? old.theme, language ?? old.language, probes ?? old.probes, region ?? old.region);
   }
 
-  void _applyPreferences(String? theme, String? language, bool probes) {
+  void _applyPreferences(String? theme, String? language, bool probes, String? region) {
+    final direct = const {'IR','CN','IQ','RU'}.contains(region) ? region! : 'off';
     final core = registry['xray-core'];
-    if (core is XrayAdapter) core.probesEnabled = probes;
+    if (core is XrayAdapter) {
+      core.probesEnabled = probes;
+      core.directRegion = direct;
+    }
     preferences.value = (
       theme: const {'light','dark','system'}.contains(theme) ? theme! : 'light',
-      language: const {'fa','en','system'}.contains(language) ? language! : 'system',
+      language: const {'fa','en','ar','ru','zh','system'}.contains(language) ? language! : 'system',
+      region: direct,
       probes: probes,
     );
     if (!probes) stats = null;
@@ -171,7 +177,7 @@ class PVController extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    _applyPreferences(await repository.loadTheme(), await repository.loadLanguage(), await repository.loadProbes());
+    _applyPreferences(await repository.loadTheme(), await repository.loadLanguage(), await repository.loadProbes(), await repository.loadRegion());
     final loaded = await repository.loadProfiles();
     profiles
       ..clear()

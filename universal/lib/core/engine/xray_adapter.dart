@@ -13,6 +13,7 @@ import 'apple_xray_binding.dart';
 /// First-party Xray-core adapter. All platform interaction goes through
 /// [XrayMobileBinding]; the adapter itself is pure Dart and unit-testable.
 class XrayAdapter implements VpnCoreAdapter {
+  String directRegion = 'off';
   XrayAdapter({
     XrayMobileBinding? binding,
     this._builder = const XrayConfigBuilder(),
@@ -125,7 +126,10 @@ class XrayAdapter implements VpnCoreAdapter {
   @override
   Future<String> generateConfig(PVProfile profile) async {
     final apple = _binding is AppleXrayBinding;
-    final config = _builder.buildMap(await normalizeProfile(profile), android: Platform.isAndroid, apple: apple);
+    // Imported profiles cannot opt the device into a direct route.
+    final policy = directRegion == 'off' ? 'proxyAll' : 'bypass$directRegion';
+    final normalized = (await normalizeProfile(profile)).copyWith(routingPolicy: policy);
+    final config = _builder.buildMap(normalized, android: Platform.isAndroid, apple: apple);
     if (Platform.isAndroid || apple) enforceEncryptedEndpoint(config);
     return jsonEncode(config);
   }

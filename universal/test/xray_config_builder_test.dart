@@ -192,7 +192,7 @@ void main() {
     expect(off['outbounds'].where((o) => o['tag'] == 'dns-out'), isEmpty);
   });
 
-  test('routing keeps private ranges direct; bypassIR adds geoip:ir', () {
+  test('routing keeps private ranges direct and uses offline country data only on request', () {
     final base = parse(profile('trojan://pw@t:443'));
     final rules = (base['routing']['rules'] as List).cast<Map>();
     expect(rules.any((r) => r['outboundTag'] == 'direct' && (r['ip'] as List).contains('192.168.0.0/16')), isTrue);
@@ -200,7 +200,9 @@ void main() {
 
     final ir = parse(profile('trojan://pw@t:443', routingPolicy: 'bypassIR'));
     final irRules = (ir['routing']['rules'] as List).cast<Map>();
-    expect(irRules.any((r) => (r['ip'] as List?)?.contains('geoip:ir') == true), isTrue);
+    expect(irRules.last['ip'], contains('2.57.3.0/24'));
+    expect(irRules.last['ip'], contains('2001:678:b0::/46'));
+    expect(irRules.last['ip'], isNot(contains('geoip:ir')));
   });
 
   test('non-Xray protocols are refused with an engine hint', () {

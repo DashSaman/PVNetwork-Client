@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'ui/messages.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'ui/page_frame.dart';
@@ -93,17 +95,9 @@ Future<void> main() async {
         title: 'PVNetwork',
         themeMode: ThemeMode.values.byName(prefs.theme),
         theme: pvTheme(Brightness.light),
-        builder: (context, child) {
-          final language = prefs.language == 'system'
-              ? WidgetsBinding.instance.platformDispatcher.locale.languageCode
-              : prefs.language;
-          return Directionality(
-            textDirection: language == 'fa'
-                ? TextDirection.rtl
-                : TextDirection.ltr,
-            child: child!,
-          );
-        },
+        supportedLocales: appLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        locale: prefs.language == 'system' ? null : Locale(prefs.language),
         darkTheme: pvTheme(Brightness.dark),
         debugShowCheckedModeBanner: false,
         home: PrivacyGate(

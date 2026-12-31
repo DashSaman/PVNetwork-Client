@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../model/pv_profile.dart';
 import 'wireguard_config.dart';
+import 'region_routes.dart';
 
 /// Builds Xray-core client configurations from [PVProfile] documents.
 ///
@@ -374,12 +375,24 @@ class XrayConfigBuilder {
         {'type': 'field', 'port': 53, 'inboundTag': ['tun-in'], 'outboundTag': 'dns-out'},
       if (!fullTunnel) {'type': 'field', 'ip': privateCidrs, 'outboundTag': 'direct'},
     ];
-    if (!fullTunnel && routingPolicy == 'bypassIR') {
-      // Requires geoip.dat shipped next to the core (InitEnvironment asset
-      // location). Missing assets surface as a start error, not silent leaks.
-      rules.add({'type': 'field', 'ip': ['geoip:ir'], 'outboundTag': 'direct'});
+    final region = !fullTunnel && routingPolicy?.startsWith('bypass') == true
+        ? routingPolicy!.substring(6) : null;
+    final ranges = regionCidrs[region];
+    if (ranges != null) {
+      rules.add({
+        'type': 'field',
+        'domain': [
+          'domain:${region!.toLowerCase()}',
+          if (region == 'IR') 'domain:xn--mgba3a4f16a',
+          if (region == 'RU') 'domain:xn--p1ai',
+          if (region == 'IQ') 'domain:xn--mgbtx2b',
+          if (region == 'CN') ...['domain:xn--fiqs8s','domain:xn--fiqz9s'],
+        ],
+        'outboundTag': 'direct',
+      });
+      rules.add({'type': 'field', 'ip': ranges.split('\n'), 'outboundTag': 'direct'});
     }
-    return {'domainStrategy': 'AsIs', 'rules': rules};
+    return {'domainStrategy': ranges == null ? 'AsIs' : 'IPIfNonMatch', 'rules': rules};
   }
 
   String _normalizeDnsPolicy(String? raw) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controller.dart';
 import 'page_frame.dart';
+import 'messages.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller});
@@ -9,12 +10,18 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String t(String en, String fa) => labelFor(context, en, fa);
-    Future<void> save({String? language, String? theme, bool? probes}) async {
+    Future<void> save({
+      String? language,
+      String? theme,
+      bool? probes,
+      String? region,
+    }) async {
       try {
         await controller.updatePreferences(
           language: language,
           theme: theme,
           probes: probes,
+          region: region,
         );
       } catch (_) {
         if (context.mounted) {
@@ -81,12 +88,40 @@ class SettingsPage extends StatelessWidget {
                     Icons.language,
                     t('Language', 'زبان برنامه'),
                     prefs.language,
-                    {
-                      'system': t('System', 'سیستم'),
-                      'en': 'English',
-                      'fa': 'فارسی',
-                    },
+                    {'system': t('System', 'سیستم'), ...languageNames},
                     (v) => save(language: v),
+                  ),
+                  const Divider(height: 1),
+                  choice(
+                    Icons.alt_route_rounded,
+                    t('Internet routing', 'مسیر اینترنت'),
+                    prefs.region,
+                    {
+                      'off': t(
+                        'All internet through VPN',
+                        'همهٔ اینترنت از VPN',
+                      ),
+                      'IR': t('Iran directly', 'اینترنت ایران مستقیم'),
+                      'IQ': t('Iraq directly', 'اینترنت عراق مستقیم'),
+                      'CN': t('China directly', 'اینترنت چین مستقیم'),
+                      'RU': t('Russia directly', 'اینترنت روسیه مستقیم'),
+                    },
+                    (v) => save(region: v),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      16,
+                      0,
+                      16,
+                      14,
+                    ),
+                    child: Text(
+                      t(
+                        'From the next Xray connection, local domains and IP ranges for the selected country bypass the VPN. These sites see your real IP. Country lists are approximate. Other traffic stays in the VPN. WireGuard and other engines are unchanged.',
+                        'از اتصال بعدی با Xray، دامنه‌ها و نشانی‌های کشور انتخابی مستقیم باز می‌شوند و IP واقعی شما را می‌بینند. فهرست کشورها تقریبی است. بقیهٔ اینترنت از VPN می‌گذرد. وایرگارد و سایر موتورها تغییری نمی‌کنند.',
+                      ),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ),
                   const Divider(height: 1),
                   choice(
@@ -170,14 +205,14 @@ class SettingsPage extends StatelessWidget {
                     title: Text(t('About and licenses', 'درباره و مجوزها')),
                     subtitle: Text(
                       t(
-                        'PVNetwork 0.4.0 • Testing',
-                        'پی‌وی‌نتورک ۰٫۴٫۰ • آزمایشی',
+                        'PVNetwork 0.6.0 • Testing',
+                        'پی‌وی‌نتورک ۰٫۶٫۰ • آزمایشی',
                       ),
                     ),
                     onTap: () => showLicensePage(
                       context: context,
                       applicationName: 'PVNetwork',
-                      applicationVersion: '0.4.0 (31)',
+                      applicationVersion: '0.6.0 (33)',
                     ),
                   ),
                 ],

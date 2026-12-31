@@ -1,5 +1,11 @@
 # PVNetwork Agent Continuation Protocol
 
+### Public client preparation · 2026-12-31
+
+- [x] Run 52882283658 at 4bd94ab completed 7/7 jobs including emulator job 163719335743 and the Apple archive checks. Retain the native ownership, staging and version checks.
+- [x] Build 33 adds five languages, an 80 logical pixel minimum primary button, opt-in offline routing for four regions, and a publisher-specified Telegram destination for direct builds. Keep regional routing disabled unless selected on this device. Preserve the full tunnel for WireGuard.
+- [ ] Check the actual build 33 binaries, emulator and loopback evidence. Live payments, production signing, external egress and physical accessibility testing stay separate.
+
 ### Gold interface and PPP · 2026-12-31
 
 - [x] Reject the macOS artifact from run 52881485152 at 68e3775. Automate the app, packet extension and Flutter version comparison for both Apple jobs. See docs/KNOWN_ISSUES.md for the reproduced mismatch.

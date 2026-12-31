@@ -114,7 +114,7 @@ jobs:
       - name: Validate and build APK
         working-directory: buildhost
         env:
-          PV_SALES: ${{ vars.PV_TELEGRAM_SALES }}
+          PV_SALES: ${{ vars.PV_TELEGRAM_SALES || 'pvnetwork_bot' }}
         run: |
           flutter pub get
           flutter analyze
@@ -230,7 +230,7 @@ jobs:
       - name: Validate and build Windows
         shell: pwsh
         env:
-          PV_SALES: ${{ vars.PV_TELEGRAM_SALES }}
+          PV_SALES: ${{ vars.PV_TELEGRAM_SALES || 'pvnetwork_bot' }}
         working-directory: buildhost
         run: |
           flutter pub get
@@ -349,7 +349,7 @@ jobs:
           flutter test tool/package_icons_test.dart
           flutter build macos --release --dart-define=PV_DIRECT_DISTRIBUTION=true --dart-define=PV_TELEGRAM_SALES="$PV_SALES"
         env:
-          PV_SALES: ${{ vars.PV_TELEGRAM_SALES }}
+          PV_SALES: ${{ vars.PV_TELEGRAM_SALES || 'pvnetwork_bot' }}
       - name: Package macOS
         run: |
           mkdir -p dist

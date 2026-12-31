@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'messages.dart';
 
 String labelFor(BuildContext context, String english, String persian) =>
-    Directionality.of(context) == TextDirection.rtl ? persian : english;
+    translated(appLanguage(context), english, persian);
 
 ThemeData pvTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
