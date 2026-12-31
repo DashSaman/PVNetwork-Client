@@ -1,10 +1,12 @@
 # PVNetwork Project State
 
-PVNetwork version: `0.8.2-dev`
+PVNetwork version: `0.8.3-dev`
 Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
-Last updated: 2026-12-31 (+03:30)
+Last updated: 2027-01-01 (+03:30)
 
 ## Current engineering handoff
+
+Build 39 fixes Android login reuse after permission and network failures, classifies delayed authentication errors without exposing native logs, and reuses an identical OpenVPN file when reimporting. A new file is selected only when idle. Settings and licenses now share a tested build label. Xray measures only the HTTPS request after connection setup. The emulator debug target checks encrypted persistence across two separate processes with a synthetic session. The previous 18d62ac passed all seven jobs in run 53030670744. Physical devices and live provider egress remain separate checks.
 
 Build 38 accepts the specific OpenVPN DNS compatibility hint from panel exports. Saved OpenVPN logins are optional, stored after a successful handshake, tied to the configuration and removable from the server menu. Certificate-only profiles skip the login prompt. Manual non-Xray tests reuse one HTTP client and time the request after connection setup. Local analysis and two rounds of 188 tests passed. The prior build 37 at 3dabc6c passed all seven jobs in run 52959137057. Keep device egress and publication checks separate.
 

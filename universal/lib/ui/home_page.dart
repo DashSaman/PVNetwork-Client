@@ -1,9 +1,22 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../controller.dart';
+import '../core/engine/openvpn_adapter.dart';
 import 'add_connection.dart';
 import 'brand_mark.dart';
 import 'page_frame.dart';
+
+String? _openVpnMessage(BuildContext context, OpenVpnIssue? issue) {
+  String t(String en, String fa) => labelFor(context, en, fa);
+  return switch (issue) {
+    OpenVpnIssue.login => t('Login rejected. Check your username and password.', 'ورود رد شد. نام کاربری و گذرواژه را بررسی کنید.'),
+    OpenVpnIssue.permission => t('Allow the VPN connection and try again.', 'مجوز اتصال VPN را بدهید و دوباره تلاش کنید.'),
+    OpenVpnIssue.network => t('Server unreachable. Check your network and server port.', 'سرور در دسترس نیست. اینترنت و پورت سرور را بررسی کنید.'),
+    OpenVpnIssue.certificate => t('Certificate verification failed. Check the date and profile.', 'گواهی تأیید نشد. تاریخ دستگاه و فایل تنظیمات را بررسی کنید.'),
+    OpenVpnIssue.write => t('Connected, but the login could not be saved.', 'متصل شدید، اما اطلاعات ورود ذخیره نشد.'),
+    null => null,
+  };
+}
 
 /// The illustration is decorative. All connection feedback comes from
 /// the controller and remains visible as text with large fonts or no color.
@@ -107,7 +120,7 @@ class HomePage extends StatelessWidget {
                   'Try disconnecting again.',
                   'دوباره دکمهٔ قطع اتصال را بزنید.',
                 )
-              : t(
+              : _openVpnMessage(context, c.openVpnIssue) ?? t(
                   'Check your internet or choose another server.',
                   'اینترنت را بررسی کنید یا سرور دیگری انتخاب کنید.',
                 ),
@@ -603,7 +616,7 @@ class HomePage extends StatelessWidget {
     final verified =
         c.linkState == PVLinkState.connected && (stats?.latencyMs ?? -1) >= 0;
     final values = [
-      if (c.lastError != null) (t('Error', 'پیام فنی'), c.lastError!),
+      if (c.lastError != null) (t('Error', 'پیام فنی'), _openVpnMessage(context, c.openVpnIssue) ?? c.lastError!),
       if (p?.endpoint != null) (t('Server', 'نشانی سرور'), p!.endpoint!),
       if (p != null)
         (
@@ -700,6 +713,8 @@ class _QualityBar extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (c.openVpnIssue == OpenVpnIssue.write)
+          Text(_openVpnMessage(context, c.openVpnIssue)!, textAlign: TextAlign.center),
         Wrap(
           spacing: 24,
           runSpacing: 8,

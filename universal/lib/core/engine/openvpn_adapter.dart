@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
@@ -149,6 +150,8 @@ class OpenVpnProfile {
 typedef OpenVpnLogin = ({Credentials credentials, bool remember});
 typedef OpenVpnLoginPrompt = Future<OpenVpnLogin?> Function();
 
+enum OpenVpnIssue { login, certificate, network, permission, write }
+
 /// One login per immutable profile. A successful handshake is required before
 /// saving. Private key passphrases remain interactive and never enter storage.
 abstract class OpenVpnSession extends SessionAdapter {
@@ -156,6 +159,7 @@ abstract class OpenVpnSession extends SessionAdapter {
   final AskCredentials ask;
   final OpenVpnLoginPrompt? loginPrompt;
   final _retry = <String>{};
+  OpenVpnIssue? issue;
   String? _usedLogin;
   ({String id, String? value})? _pending;
 
@@ -192,6 +196,7 @@ abstract class OpenVpnSession extends SessionAdapter {
   }
 
   Future<void> rejectSavedLogin() async {
+    issue = OpenVpnIssue.login;
     final id = _usedLogin;
     if (id == null) return;
     _retry.add(id);
@@ -200,6 +205,7 @@ abstract class OpenVpnSession extends SessionAdapter {
 
   @override
   Future<void> start(PVProfile profile) async {
+    issue = null;
     try {
       await super.start(profile);
       if (cancelled || state != VpnConnectionState.connected) return;
@@ -215,15 +221,23 @@ abstract class OpenVpnSession extends SessionAdapter {
       } catch (_) {
         // Keep a working tunnel even when secure storage is unavailable.
         _retry.add(save.id);
+        issue = OpenVpnIssue.write;
       }
-    } catch (_) {
-      // Some platforms do not distinguish a network error from rejected auth.
-      // Ask on the next attempt without automatically retrying a password.
-      if (!cancelled && _usedLogin != null) _retry.add(_usedLogin!);
+    } catch (error) {
+      if (!cancelled) await recordFailure(error);
       rethrow;
     } finally {
       _pending = null;
       _usedLogin = null;
+    }
+  }
+
+  Future<void> recordFailure(Object error) async {
+    if (error is TimeoutException) {
+      issue = OpenVpnIssue.network;
+    } else if (_usedLogin != null && ownsSession) {
+      // Some desktop backends cannot distinguish an authentication failure.
+      _retry.add(_usedLogin!);
     }
   }
 }
@@ -234,6 +248,7 @@ class OpenVpnAdapter extends OpenVpnSession {
       _android = android ?? Platform.isAndroid;
   final OpenVPN _plugin;
   final bool _android;
+  bool _startedAndroid = false;
   static const _ios = MethodChannel('com.pvnetwork.vpn/openvpn');
   @override
   String get id => 'openvpn';
@@ -270,6 +285,7 @@ class OpenVpnAdapter extends OpenVpnSession {
       OpenVpnProfile.parse(await super.generateConfig(profile)).config;
   @override
   Future<void> launch(PVProfile profile) async {
+    _startedAndroid = false;
     final parsed = OpenVpnProfile.parse(profile.rawSource);
     Credentials? auth;
     if (parsed.userPass || parsed.keyPass) {
@@ -304,6 +320,33 @@ class OpenVpnAdapter extends OpenVpnSession {
               })
               .timeout(const Duration(seconds: 60));
     if (ok != true) throw StateError('OpenVPN could not start.');
+    _startedAndroid = _android;
+  }
+
+  @override
+  Future<void> recordFailure(Object error) async {
+    if (!_android) return super.recordFailure(error);
+    if (error is PlatformException && error.code == 'vpn-permission') {
+      issue = OpenVpnIssue.permission;
+      return;
+    }
+    if (!ownsSession || !_startedAndroid || issue != null) return;
+    // AUTH_FAILED can change to DISCONNECTED between polls. Classify only
+    // this attempt's diagnostic, never log or display the raw string.
+    String detail = '';
+    try {
+      detail = (await _plugin.lastError().timeout(const Duration(seconds: 1)) ?? '').trim();
+    } catch (_) {
+      // A missing diagnostic is not evidence of a bad login.
+    }
+    if (RegExp(r'^(?:AUTH_FAILED\b|Authentication failed\b)', caseSensitive: false).hasMatch(detail)) {
+      await rejectSavedLogin();
+    } else if (RegExp(r'VERIFY ERROR|certificate verify failed|certificate has expired', caseSensitive: false).hasMatch(detail)) {
+      issue = OpenVpnIssue.certificate;
+    } else if (error is TimeoutException ||
+        RegExp(r'network is unreachable|connection refused|timed out|TLS key negotiation failed|cannot resolve host', caseSensitive: false).hasMatch(detail)) {
+      issue = OpenVpnIssue.network;
+    }
   }
 
   @override

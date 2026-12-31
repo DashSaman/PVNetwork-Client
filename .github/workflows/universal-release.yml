@@ -130,7 +130,8 @@ jobs:
       - name: Build test-only native Android instrumentation artifacts
         working-directory: buildhost/android
         run: |
-          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          # The release artifact above keeps its normal production entry point.
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -Ptarget=tool/android_login_check.dart --no-daemon
           test -s ../build/app/outputs/apk/debug/app-debug.apk
           test -s ../build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           unzip -l ../build/app/outputs/flutter-apk/app-release.apk | grep -F 'lib/arm64-v8a/libovpnexec.so'

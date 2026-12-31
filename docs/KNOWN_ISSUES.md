@@ -1,6 +1,10 @@
 # Known Issues / Failed Attempts
 
-Last updated: 2026-12-31 (+03:30)
+Last updated: 2027-01-01 (+03:30)
+
+## Repeated login after non-authentication failures
+
+Build 38 bypassed valid saved logins after every start failure. On Android the short-lived authentication failure event could also disappear before polling. Five new regression cases failed on 18d62ac, covering the stale build label, import selection and three credential scenarios. Build 39 checks only the current attempt's Android failure category, preserves logins after permission or transport errors, and invalidates an explicitly rejected login. Raw error text stays out of the UI. Reopening the same file keeps the original login binding. The previous latency change missed the active Xray path. An isolated TLS test now verifies the response clock excludes a deliberate connection delay.
 
 ## Panel OpenVPN export and repeated prompts
 

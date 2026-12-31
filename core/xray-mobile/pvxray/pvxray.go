@@ -5,6 +5,7 @@ import (
         "context"
         "net"
         "net/http"
+        "net/http/httptrace"
         "net/url"
         "os"
         "strconv"
@@ -234,14 +235,30 @@ func measureDelayThroughInstance(active *core.Instance, endpoint string, expecte
         }
         req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
         if err != nil { return -1 }
-        start := time.Now()
+        return timedResponse(client, req, expectedStatus)
+}
+
+// Match the device probe. Start on the ready connection, after TLS.
+func timedResponse(client *http.Client, req *http.Request, expectedStatus int) int64 {
+        var lock sync.Mutex
+        var ready time.Time
+        trace := &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) {
+                lock.Lock()
+                ready = time.Now()
+                lock.Unlock()
+        }}
+        req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
         response, err := client.Do(req)
         if err != nil { return -1 }
+        done := time.Now()
         defer response.Body.Close()
         if response.StatusCode != expectedStatus { return -1 }
         // Probe endpoints have no body (204); refuse to consume arbitrary data.
         if response.ContentLength > 512 { return -1 }
-        return time.Since(start).Milliseconds()
+        lock.Lock()
+        defer lock.Unlock()
+        if ready.IsZero() { return -1 }
+        return max(1, done.Sub(ready).Milliseconds())
 }
 
 // MeasureDirectDelay probes url without any proxy (control measurement for

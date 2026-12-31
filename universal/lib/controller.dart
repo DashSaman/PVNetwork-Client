@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'core/engine/vpn_core_adapter.dart';
 import 'core/engine/custom_routes.dart';
 import 'core/engine/quality.dart';
+import 'core/engine/openvpn_adapter.dart';
 import 'core/engine/session_adapter.dart';
 import 'core/engine/xray_adapter.dart';
 import 'core/import/profile_detector.dart';
@@ -116,6 +117,7 @@ class PVController extends ChangeNotifier {
   String? selectedId;
   PVLinkState linkState = PVLinkState.disconnected;
   String? lastError;
+  OpenVpnIssue? openVpnIssue;
   VpnCoreStatistics? stats;
   final _quality = QualityWindow();
   DeviceHttpsProbe? _deviceProbe;
@@ -256,6 +258,27 @@ class PVController extends ChangeNotifier {
 
   Future<void> addRaw(String value, {String source = 'text'}) => _serialize(() async {
     final imported = detector.detectMany(value, sourceType: source);
+    final file = source == 'file:ovpn' && imported.length == 1 &&
+        imported.single.engineRequirements['engine'] == 'openvpn';
+    // Keep the same profile ID (and its bound secure login) when the same
+    // file is opened twice. Never match by display name or server alone.
+    if (file) {
+      String normalized(String data) => data.replaceAll('\r\n', '\n').trim();
+      final incoming = imported.single;
+      for (final previous in profiles) {
+        if (previous.engineRequirements['engine'] != 'openvpn' ||
+            previous.endpoint != incoming.endpoint || previous.sourceType == 'pvnetwork') {
+          continue;
+        }
+        final original = await repository.resolveSecrets(previous);
+        if (normalized(original.rawSource) != normalized(incoming.rawSource)) continue;
+        if (_activeAdapter == null && !isBusy) {
+          await select(previous.id);
+          clearError();
+        }
+        return;
+      }
+    }
     final pending = <PVProfile>[];
     final batch = <PVProfile>[];
     try {
@@ -276,8 +299,12 @@ class PVController extends ChangeNotifier {
       rethrow;
     }
     profiles.insertAll(0, batch);
-    if (selectedId == null) {
+    if (selectedId == null || (file && _activeAdapter == null && !isBusy)) {
       selectedId = batch.first.id;
+      if (file && linkState == PVLinkState.error) {
+        lastError = null;
+        linkState = PVLinkState.disconnected;
+      }
       // The list is durable. A missing selection falls back to its first item.
       try { await repository.saveSelectedProfileId(selectedId); } catch (_) {}
     }
@@ -308,6 +335,11 @@ class PVController extends ChangeNotifier {
 
   Future<void> select(String id) async {
     if (!profiles.any((p) => p.id == id)) return;
+    if (selectedId != id && _activeAdapter == null) {
+      openVpnIssue = null;
+      lastError = null;
+      if (linkState == PVLinkState.error) linkState = PVLinkState.disconnected;
+    }
     selectedId = id;
     await repository.saveSelectedProfileId(id);
     _notify();
@@ -378,6 +410,7 @@ class PVController extends ChangeNotifier {
 
     final generation = ++_intentGeneration;
     _activeAdapter = chosen;
+    openVpnIssue = null;
     _clearQuality();
     lastError = null;
     stats = null;
@@ -399,6 +432,7 @@ class PVController extends ChangeNotifier {
         if (issues.isNotEmpty) throw StateError(issues.join(' '));
 
         await chosen.start(profile);
+        if (_current(generation) && chosen is OpenVpnSession) openVpnIssue = chosen.issue;
         // Cancelling while native start is running invalidates its events.
         // The queued disconnect will now stop this exact adapter.
         if (!_current(generation)) return;
@@ -416,6 +450,7 @@ class PVController extends ChangeNotifier {
         });
       } catch (e) {
         if (!_current(generation)) return;
+        if (chosen is OpenVpnSession) openVpnIssue = chosen.issue;
         lastError = safeVpnError(e);
         linkState = PVLinkState.error;
         _notify();
@@ -502,6 +537,7 @@ class PVController extends ChangeNotifier {
   }
 
   void clearError() {
+    openVpnIssue = null;
     lastError = null;
     if (linkState == PVLinkState.error && _activeAdapter == null) {
       linkState = PVLinkState.disconnected;

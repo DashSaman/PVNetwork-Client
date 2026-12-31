@@ -36,6 +36,46 @@ String translated(String code, String en, String fa) {
 
 // Keep the English fallback next to the original Persian at each call site.
 const translations = <String, ({String ar, String ru, String zh, String de, String tr, String ja})>{
+  'Login rejected. Check your username and password.': (
+    ar: 'رُفض تسجيل الدخول. تحقّق من اسم المستخدم وكلمة المرور.',
+    ru: 'Вход отклонён. Проверьте имя и пароль.',
+    zh: '登录被拒绝。请检查用户名和密码。',
+    de: 'Anmeldung abgelehnt. Benutzername und Passwort prüfen.',
+    tr: 'Giriş reddedildi. Kullanıcı adınızı ve parolanızı kontrol edin.',
+    ja: 'ログインできません。ユーザー名とパスワードを確認してください。',
+  ),
+  'Allow the VPN connection and try again.': (
+    ar: 'اسمح باتصال VPN وحاول مرة أخرى.',
+    ru: 'Разрешите VPN-подключение и повторите попытку.',
+    zh: '请允许 VPN 连接后重试。',
+    de: 'VPN-Verbindung erlauben und erneut versuchen.',
+    tr: 'VPN bağlantısına izin verip tekrar deneyin.',
+    ja: 'VPN 接続を許可して再試行してください。',
+  ),
+  'Server unreachable. Check your network and server port.': (
+    ar: 'تعذر الوصول إلى الخادم. تحقّق من الشبكة ومنفذ الخادم.',
+    ru: 'Сервер недоступен. Проверьте сеть и порт сервера.',
+    zh: '无法连接服务器。请检查网络和服务器端口。',
+    de: 'Server nicht erreichbar. Netzwerk und Serverport prüfen.',
+    tr: 'Sunucuya ulaşılamıyor. Ağı ve sunucu bağlantı noktasını kontrol edin.',
+    ja: 'サーバーに接続できません。ネットワークとポートを確認してください。',
+  ),
+  'Certificate verification failed. Check the date and profile.': (
+    ar: 'تعذر التحقق من الشهادة. تحقّق من التاريخ وملف الإعدادات.',
+    ru: 'Сертификат не прошёл проверку. Проверьте дату и профиль.',
+    zh: '证书验证失败。请检查日期和配置。',
+    de: 'Zertifikatsprüfung fehlgeschlagen. Datum und Profil prüfen.',
+    tr: 'Sertifika doğrulanamadı. Tarih ve profili kontrol edin.',
+    ja: '証明書の確認に失敗しました。日付と設定を確認してください。',
+  ),
+  'Connected, but the login could not be saved.': (
+    ar: 'تم الاتصال، ولكن تعذر حفظ بيانات الدخول.',
+    ru: 'Подключено, но данные для входа не сохранены.',
+    zh: '已连接，但无法保存登录信息。',
+    de: 'Verbunden. Anmeldedaten konnten nicht gespeichert werden.',
+    tr: 'Bağlandı ancak giriş bilgileri kaydedilemedi.',
+    ja: '接続しましたが、ログイン情報を保存できませんでした。',
+  ),
   'Import from clipboard': (
     ar: 'استيراد من الحافظة',
     ru: 'Вставить из буфера',
@@ -1293,13 +1333,13 @@ const translations = <String, ({String ar, String ru, String zh, String de, Stri
     tr: 'Hakkında ve lisanslar',
     ja: 'アプリ情報とライセンス',
   ),
-  'PVNetwork 0.8.0 • Testing': (
-    ar: 'PVNetwork 0.8.0 • تجريبي',
-    ru: 'PVNetwork 0.8.0 • Тестовая версия',
-    zh: 'PVNetwork 0.8.0 • 测试版',
-    de: 'PVNetwork 0.8.0 • Testversion',
-    tr: 'PVNetwork 0.8.0 • Test sürümü',
-    ja: 'PVNetwork 0.8.0 • テスト版',
+  'PVNetwork {version} • Testing': (
+    ar: 'PVNetwork {version} • تجريبي',
+    ru: 'PVNetwork {version} • Тестовая версия',
+    zh: 'PVNetwork {version} • 测试版',
+    de: 'PVNetwork {version} • Testversion',
+    tr: 'PVNetwork {version} • Test sürümü',
+    ja: 'PVNetwork {version} • テスト版',
   ),
   'Home': (
     ar: 'الرئيسية',

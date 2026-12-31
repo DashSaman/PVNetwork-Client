@@ -4,6 +4,9 @@ import 'page_frame.dart';
 import 'messages.dart';
 import 'route_editor.dart';
 
+// Checked against pubspec.yaml by openvpn_reconnect_test.dart on every host.
+const appBuild = '0.8.3 (39)';
+
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller});
   final PVController controller;
@@ -243,15 +246,13 @@ class SettingsPage extends StatelessWidget {
                       leading: const Icon(Icons.info_outline),
                       title: Text(t('About and licenses', 'درباره و مجوزها')),
                       subtitle: Text(
-                        t(
-                          'PVNetwork 0.8.0 • Testing',
-                          'پی‌وی‌نتورک ۰٫۸٫۰ • آزمایشی',
-                        ),
+                        t('PVNetwork {version} • Testing', 'پی‌وی‌نتورک {version} • آزمایشی')
+                            .replaceAll('{version}', '\u2066$appBuild\u2069'),
                       ),
                       onTap: () => showLicensePage(
                         context: context,
                         applicationName: 'PVNetwork',
-                        applicationVersion: '0.8.0 (36)',
+                        applicationVersion: appBuild,
                       ),
                     ),
                   ],

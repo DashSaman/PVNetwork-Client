@@ -1,5 +1,10 @@
 # PVNetwork Agent Continuation Protocol
 
+### Build 39 · 2027-01-01
+
+- [x] Reproduce stale build labels, incorrect idle selection, and login prompts after network or permission failures. Keep native error text private. Include the Xray HTTPS path in response timing checks.
+- [ ] Check the two-process Android secure storage test separately from the synthetic tunnel and the actual native TUN instrumentation. Do not infer live OpenVPN reachability from these tests.
+
 ### Build 38 · 2026-12-31
 
 - [x] Exercise certificate-only panel profiles, the exact Windows DNS compatibility hint, opt-in secure login reuse, failure cleanup and timings after HTTPS connection setup. Two local runs of 188 tests passed.

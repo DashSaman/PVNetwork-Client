@@ -22,6 +22,26 @@ adb shell appops set "$PKG" ACTIVATE_VPN allow
 adb shell appops get "$PKG" ACTIVATE_VPN | tee /tmp/pvnetwork-appops.txt
 grep -q "allow" /tmp/pvnetwork-appops.txt
 
+# Exercise FlutterSecureStorage in two separate Android processes. Only the
+# tunnel is simulated here. The native TUN proof below runs independently.
+for expected in 'saved' 'restored and removed'; do
+  adb shell am force-stop "$PKG"
+  adb logcat -c
+  adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
+  outcome=""
+  for _ in {1..60}; do
+    outcome="$(adb logcat -d -s flutter:I | grep -F 'PVLoginCheck:' | tail -1 || true)"
+    [[ -z "$outcome" ]] || break
+    sleep 1
+  done
+  if [[ "$outcome" != *"PVLoginCheck: $expected"* ]]; then
+    echo "FAIL: Android secure login check did not reach $expected"
+    exit 1
+  fi
+  echo "PASS: Android secure login $expected (simulated session)"
+done
+adb shell am force-stop "$PKG"
+
 adb logcat -c
 set +e
 adb shell am instrument -w "$RUNNER" | tee /tmp/pvnetwork-vpn-instrumentation.txt
