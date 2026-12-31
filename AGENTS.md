@@ -2,6 +2,9 @@
 
 ### Packet-flow milestone · 2026-12-31
 
+- [x] Reproduce the focused text-field dismissal error on 2ba3950, correct all three dialog lifetimes and retest navigation in both directions at five widths. Add regression tests for repeating cancel and submitting credentials.
+- [~] Use the newest PR run for distribution checks. Older workflow builds predate these dialog fixes.
+
 - [x] Run 52868909892 at e8421ee passed 7/7 checks including both Apple packet extension builds and Android emulator job 163675325795.
 
 - [x] Add system IKEv2/EAP using VpnManager on Android 13+ and Personal VPN on Apple. Windows keeps its RAS adapter. Verify refusal and three start/stop cycles with injected channels.

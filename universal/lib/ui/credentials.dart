@@ -8,19 +8,19 @@ Future<Credentials?> promptCredentials(
   bool ipsec = false,
   bool ikev2 = false,
 }) async {
-  final fields = List.generate(3, (_) => TextEditingController());
-  try {
-    Widget entry(int i, String label) => TextField(
-      controller: fields[i],
-      obscureText: i != 0,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
-      decoration: InputDecoration(labelText: label),
-    );
-    return await showDialog<Credentials>(
-      context: context,
-      builder: (ctx) => AlertDialog(
+  final fields = List<String>.filled(3, '');
+  return showDialog<Credentials>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, update) {
+      Widget entry(int i, String label) => TextField(
+        onChanged: (text) => update(() => fields[i] = text),
+        obscureText: i != 0,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        decoration: InputDecoration(labelText: label),
+      );
+      return AlertDialog(
         title: Text(ikev2 ? 'IKEv2 / EAP' : ipsec ? 'L2TP / IPsec' : 'OpenVPN'),
         content: SingleChildScrollView(
           child: Column(
@@ -35,27 +35,20 @@ Future<Credentials?> promptCredentials(
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ListenableBuilder(
-            listenable: Listenable.merge(fields),
-            builder: (_, _) => FilledButton(
-              onPressed:
-                  (user && (fields[0].text.trim().isEmpty || fields[1].text.isEmpty)) ||
-                      (key && fields[2].text.isEmpty)
-                  ? null
-                  : () => Navigator.pop(ctx, (
-                      username: fields[0].text.trim(),
-                      password: fields[1].text,
-                      keyPassword: fields[2].text,
-                    )),
-              child: const Text('Connect'),
-            ),
+          FilledButton(
+            onPressed:
+                (user && (fields[0].trim().isEmpty || fields[1].isEmpty)) ||
+                    (key && fields[2].isEmpty)
+                ? null
+                : () => Navigator.pop(ctx, (
+                    username: fields[0].trim(),
+                    password: fields[1],
+                    keyPassword: fields[2],
+                  )),
+            child: const Text('Connect'),
           ),
         ],
-      ),
-    );
-  } finally {
-    for (final field in fields) {
-      field.dispose();
-    }
-  }
+      );
+    }),
+  );
 }

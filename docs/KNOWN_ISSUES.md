@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Dialog dismissal regression
+
+On 2ba3950 a 320 × 640 Flutter shell test completed a two-profile manual import and hit `A TextEditingController was used after being disposed` in add_connection.dart. The dialog future completed before its route finished animating. Import, subscription and credential fields now use their widget lifecycle. The two-language navigation test passed at five sizes. The permanent tests in dialog_lifecycle_test.dart exercise reopening, cancel and credential submission.
+
 ## Apple device acceptance
 
 IKEv2 uses an interactive username and password with system server trust. Verify provisioning, stop, profile deletion and crash recovery on Android 13+ and both Apple OS families. Confirm removal of the temporary Keychain credential. The Windows checkout requires a trusted payment provider on the server. An app session alone cannot prove payment.

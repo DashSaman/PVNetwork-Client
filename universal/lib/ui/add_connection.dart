@@ -97,40 +97,47 @@ Future<void> importFile(BuildContext context, PVController controller) async {
 }
 
 Future<void> showManualDialog(BuildContext context, PVController controller) async {
-  final field = TextEditingController();
+  var value = '';
+  var busy = false;
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Manual configuration'),
-      content: SingleChildScrollView(child: SizedBox(width: 640, child: TextField(controller: field, minLines: 5, maxLines: 12, autocorrect: false, enableSuggestions: false, enableIMEPersonalizedLearning: false, decoration: const InputDecoration(hintText: 'Paste one server per line.\nIKEv2 on Android 13+, Apple and Windows: ikev2://host\nWindows: sstp://host or l2tp-ipsec://host.')))),
+      content: SingleChildScrollView(child: SizedBox(width: 640, child: TextField(onChanged: (text) => value = text, minLines: 5, maxLines: 12, autocorrect: false, enableSuggestions: false, enableIMEPersonalizedLearning: false, decoration: const InputDecoration(hintText: 'Paste one server per line.\nIKEv2 on Android 13+, Apple and Windows: ikev2://host\nWindows: sstp://host or l2tp-ipsec://host.')))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
         FilledButton(onPressed: () async {
+          if (busy) return;
+          busy = true;
           try {
-            await controller.addRaw(field.text, source: 'manual');
-            if (dialogContext.mounted) Navigator.pop(dialogContext);
+            await controller.addRaw(value, source: 'manual');
+            if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) Navigator.pop(dialogContext);
           } catch (error) {
-            if (dialogContext.mounted) _error(dialogContext, error);
+            if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) _error(dialogContext, error);
+          } finally {
+            busy = false;
           }
         }, child: const Text('Import')),
       ],
     ),
   );
-  field.dispose();
 }
 
 Future<void> showSubscriptionDialog(BuildContext context, PVController controller) async {
-  final field = TextEditingController();
+  var value = '';
+  var busy = false;
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Subscription URL'),
-      content: SizedBox(width: 560, child: TextField(controller: field, keyboardType: TextInputType.url, autocorrect: false, decoration: const InputDecoration(prefixIcon: Icon(Icons.link), hintText: 'https://...'))),
+      content: SizedBox(width: 560, child: TextField(onChanged: (text) => value = text, keyboardType: TextInputType.url, autocorrect: false, enableSuggestions: false, enableIMEPersonalizedLearning: false, decoration: const InputDecoration(prefixIcon: Icon(Icons.link), hintText: 'https://...'))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
         FilledButton(onPressed: () async {
+          if (busy) return;
+          busy = true;
           try {
-            final uri = Uri.tryParse(field.text.trim());
+            final uri = Uri.tryParse(value.trim());
             if (uri == null) throw const FormatException('Invalid URL.');
             final body = await fetchSubscription(uri);
             final incoming = PVController.detector.detectMany(body, sourceType: 'subscription-import');
@@ -140,7 +147,7 @@ Future<void> showSubscriptionDialog(BuildContext context, PVController controlle
               counts.update(item.protocol, (n) => n + 1, ifAbsent: () => 1);
               if (controller.hasEngine(item.toProfile()) == false) unavailable++;
             }
-            if (!dialogContext.mounted) return;
+            if (!dialogContext.mounted || ModalRoute.of(dialogContext)?.isCurrent != true) return;
             final approved = await showDialog<bool>(
               context: dialogContext,
               builder: (preview) => AlertDialog(
@@ -162,17 +169,18 @@ Future<void> showSubscriptionDialog(BuildContext context, PVController controlle
                 ],
               ),
             );
-            if (approved != true || !dialogContext.mounted) return;
+            if (approved != true || !dialogContext.mounted || ModalRoute.of(dialogContext)?.isCurrent != true) return;
             await controller.addRaw(body, source: 'subscription-import');
-            if (dialogContext.mounted) Navigator.pop(dialogContext);
+            if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) Navigator.pop(dialogContext);
           } catch (error) {
-            if (dialogContext.mounted) _error(dialogContext, error);
+            if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) _error(dialogContext, error);
+          } finally {
+            busy = false;
           }
         }, child: const Text('Download and import')),
       ],
     ),
   );
-  field.dispose();
 }
 
 void _error(BuildContext context, Object error) {

@@ -6,6 +6,10 @@ Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
 
+After the dialog fix, Dart analysis reported no issues and each of three consecutive Flutter runs passed all 102 tests. The earlier Windows job 163676665184 launched the app successfully twice on 2ba3950. Recheck the latest workflow for the final artifacts.
+
+The manual import, subscription and credentials forms now let Flutter manage the text fields for the full dismissal transition. Manual and URL import ignore repeated submissions while busy. An async response cannot dismiss an unrelated route. Local shell navigation passed in English and Persian at widths of 320, 390, 768, 980 and 1440 logical pixels with synthetic profiles.
+
 The first Apple packet-engine run [52868909892](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52868909892) on e8421ee passed all seven jobs. This predates the IKEv2 and store changes below. Check the latest PR run for their exact build evidence.
 
 The client uses system IKEv2/EAP where supported, in addition to the packet tunnel and OpenVPN. Enter a bare server hostname as `ikev2://vpn.example.org`. Android needs API 33 and IPsec tunnel support. Apple needs both Personal VPN and the existing Network Extension capability. Sales require an operator-controlled HTTPS origin and a private account code. Disabled by default. Local validation passed 99 Flutter tests on three runs, two native interoperability runs and a local HTTPS session and restore fixture. System provisioning, actual paid orders, store distribution and real traffic remain unverified.
