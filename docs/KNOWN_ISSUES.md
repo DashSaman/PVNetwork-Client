@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Button glyph fallback
+
+At 4c0bf18 (run 52886450442), a separate local Flutter render displayed bare icons for Chinese, Japanese and Russian actions with platform font fallback disabled. The labels existed in the widget tree. Body text inherited a fallback in the harness, whereas individual button styles specified only Vazirmatn. Build 35 includes named static subsets for Latin, Cyrillic, Chinese and Japanese and applies the same fallback to each button and tile. Check bundled files, glyph coverage and both rendered states using the bundled fonts. Dynamic server names outside the included UI character set still rely on system fonts.
+
 ## Build 34 validation
 
 The eight-language request supersedes build 33 from run 52884714680. Use new binaries only. Legacy proxy URLs can refer to subscription endpoints. Use explicit https-proxy or socks5s links for TCP forwarding. The client blocks unmatched UDP on these links, and never starts a plain SOCKS UDP association. WireGuard links accept a bounded subset of fields. Bare PPP, TUIC, PPTP, arbitrary sing-box or Clash configurations and multi-peer WireGuard are outside this build. A working loopback peer does not certify external routing or payment.

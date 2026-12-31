@@ -295,13 +295,16 @@ class HomePage extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Flexible(
-                  child: Text(
-                    action,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                      height: 1.4,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      action,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ),
@@ -418,11 +421,17 @@ class HomePage extends StatelessWidget {
                             child: Semantics(
                               liveRegion: true,
                               header: true,
-                              child: Text(
-                                status,
-                                key: const ValueKey('connection-status'),
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: connected ? accent : colors.onSurface,
+                              child: FittedBox(
+                                alignment: AlignmentDirectional.centerStart,
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  status,
+                                  key: const ValueKey('connection-status'),
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    color: connected
+                                        ? accent
+                                        : colors.onSurface,
+                                  ),
                                 ),
                               ),
                             ),

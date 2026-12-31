@@ -21,6 +21,37 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
+  test(
+    'Fallback glyphs are available on every primary and secondary action',
+    () {
+      for (final name in ['PVText', 'PVHans', 'PVJapan']) {
+        expect(
+          File('lib/assets/locales/$name.ttf').lengthSync(),
+          greaterThan(10000),
+        );
+      }
+      for (final language in languageNames.keys) {
+        final theme = pvTheme(Brightness.light, language: language);
+        for (final style in [
+          theme.filledButtonTheme.style,
+          theme.outlinedButtonTheme.style,
+          theme.textButtonTheme.style,
+        ]) {
+          expect(style!.textStyle!.resolve({})!.fontFamilyFallback, [
+            'PVText',
+            if (language == 'ja') ...[
+              'PVJapan',
+              'PVHans',
+            ] else ...[
+              'PVHans',
+              'PVJapan',
+            ],
+          ]);
+        }
+      }
+    },
+  );
+
   test('All static labels and placeholders have translations', () {
     final call = RegExp(
       r"\b(?:t|labelFor)\(\s*(?:(?:context|ctx),\s*)?'([^'\n]+)'\s*,\s*'([^'\n]+)'",

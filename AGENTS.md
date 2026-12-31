@@ -1,5 +1,10 @@
 # PVNetwork Agent Continuation Protocol
 
+### Multiscript controls · 2026-12-31
+
+- [x] A headless render of revision 4c0bf18 showed missing button glyphs in Chinese, Japanese and Russian when no system fallback was available. Text-finder checks had passed. Include and verify the three licensed UI subsets, with fallback on buttons as well as body text.
+- [ ] Use build 35 archives and compare rendered actions across all eight locales. Do not mix in superseded run 52886450442.
+
 ### Eight-language client · 2026-12-31
 
 - [x] Build 34 supersedes the five-language preview from run 52884714680 at 171b894. Recheck all platform archives at the new revision. Preserve store restrictions and verify the language declarations in both Apple bundles.

@@ -25,6 +25,9 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks([
       'Vazirmatn',
     ], await rootBundle.loadString('lib/assets/fonts/OFL.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'PVText, PVHans, PVJapan',
+    ], await rootBundle.loadString('lib/assets/locales/LICENSES.txt'));
   });
   final repository = ProfileRepository();
   final c = PVController(
@@ -94,11 +97,11 @@ Future<void> main() async {
         navigatorKey: nav,
         title: 'PVNetwork',
         themeMode: ThemeMode.values.byName(prefs.theme),
-        theme: pvTheme(Brightness.light),
+        theme: pvTheme(Brightness.light, language: prefs.language),
         supportedLocales: appLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         locale: prefs.language == 'system' ? null : Locale(prefs.language),
-        darkTheme: pvTheme(Brightness.dark),
+        darkTheme: pvTheme(Brightness.dark, language: prefs.language),
         debugShowCheckedModeBanner: false,
         home: PrivacyGate(
           onLanguage: (language) => c.updatePreferences(language: language),

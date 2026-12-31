@@ -6,6 +6,8 @@ Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
 
+Build 35 bundles the glyphs required by the eight translated interfaces. Earlier headless screenshots exposed blank buttons when platform font fallback was unavailable. The UI now declares explicit fallback for action and list styles. Bundled subsets and attribution are in universal/lib/assets/locales. Confirm both Connect and Disconnect visually in addition to the widget tests. Earlier build 34 artifacts are superseded.
+
 Build 34 adds German, Turkish and Japanese, the three separate Telegram contact actions in direct builds, full-tunnel WireGuard links, and TLS-protected HTTPS CONNECT and SOCKS5 TCP proxies. The device language and the region for direct traffic stay independent. The superseded [build 33 run](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52884714680) is not release evidence for build 34. Local protocol peers verified two independent rounds for each of the two new proxy types.
 
 [Run 52882283658](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52882283658) at 4bd94ab completed all seven jobs including the extension version checks. Build 33 adds Persian, English, Arabic, Russian and Simplified Chinese, a larger primary action, and a manual country selector for Xray routing. See [interface and routing](UI_DESIGN.md) and [distribution channels](MOBILE_PPP_AND_SALES.md). The language choice never enables direct routing. Verify fresh binaries before relying on these changes.

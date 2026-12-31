@@ -4,7 +4,13 @@ import 'messages.dart';
 String labelFor(BuildContext context, String english, String persian) =>
     translated(appLanguage(context), english, persian);
 
-ThemeData pvTheme(Brightness brightness) {
+ThemeData pvTheme(Brightness brightness, {String language = 'system'}) {
+  final code = language == 'system'
+      ? WidgetsBinding.instance.platformDispatcher.locale.languageCode
+      : language;
+  final fallback = code == 'ja'
+      ? const ['PVText', 'PVJapan', 'PVHans']
+      : const ['PVText', 'PVHans', 'PVJapan'];
   final dark = brightness == Brightness.dark;
   final scheme =
       ColorScheme.fromSeed(
@@ -25,6 +31,7 @@ ThemeData pvTheme(Brightness brightness) {
     useMaterial3: true,
     colorScheme: scheme,
     fontFamily: 'Vazirmatn',
+    fontFamilyFallback: fallback,
   );
   final edge = RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
   return base.copyWith(
@@ -73,8 +80,9 @@ ThemeData pvTheme(Brightness brightness) {
         backgroundColor: const Color(0xfff0b840),
         foregroundColor: const Color(0xff211b10),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-        textStyle: const TextStyle(
+        textStyle: TextStyle(
           fontFamily: 'Vazirmatn',
+          fontFamilyFallback: fallback,
           fontSize: 18,
           height: 1.4,
           fontWeight: FontWeight.w700,
@@ -86,8 +94,9 @@ ThemeData pvTheme(Brightness brightness) {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(52, 54),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        textStyle: const TextStyle(
+        textStyle: TextStyle(
           fontFamily: 'Vazirmatn',
+          fontFamilyFallback: fallback,
           fontSize: 17,
           fontWeight: FontWeight.w700,
         ),
@@ -98,8 +107,9 @@ ThemeData pvTheme(Brightness brightness) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 50),
-        textStyle: const TextStyle(
+        textStyle: TextStyle(
           fontFamily: 'Vazirmatn',
+          fontFamilyFallback: fallback,
           fontSize: 16,
           fontWeight: FontWeight.w700,
         ),
@@ -122,6 +132,7 @@ ThemeData pvTheme(Brightness brightness) {
       iconColor: scheme.primary,
       titleTextStyle: TextStyle(
         fontFamily: 'Vazirmatn',
+        fontFamilyFallback: fallback,
         color: scheme.onSurface,
         fontSize: 17,
         height: 1.5,
@@ -129,6 +140,7 @@ ThemeData pvTheme(Brightness brightness) {
       ),
       subtitleTextStyle: TextStyle(
         fontFamily: 'Vazirmatn',
+        fontFamilyFallback: fallback,
         fontSize: 15,
         height: 1.6,
         color: scheme.onSurfaceVariant,

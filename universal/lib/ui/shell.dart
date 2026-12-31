@@ -110,7 +110,10 @@ class _AppShellState extends State<AppShell> {
                           Expanded(
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
-                              child: text,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: text,
+                              ),
                             ),
                           ),
                         ],

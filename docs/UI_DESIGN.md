@@ -1,5 +1,7 @@
 # PVNetwork interface
 
+PVText, PVHans and PVJapan are static, renamed UI subsets derived from Noto Sans, Noto Sans SC and Noto Sans JP at weight 500. The sources, original file digests and SIL Open Font License texts are included in [the asset registry](../universal/lib/assets/locales/LICENSES.txt). When adding translations, refresh the subsets and check a render with platform fonts disabled. Text finders alone cannot detect missing glyphs.
+
 The disclosure and Settings offer Persian, English, Arabic, Simplified Chinese, German, Turkish, Japanese and Russian. Persian and Arabic use right-to-left layouts. The primary action spans the panel and has an 80 logical pixel minimum height. Screen text follows system scaling, with a compact layout on small screens.
 
 ## Internet routing

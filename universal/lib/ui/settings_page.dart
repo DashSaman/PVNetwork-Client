@@ -212,7 +212,7 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => showLicensePage(
                       context: context,
                       applicationName: 'PVNetwork',
-                      applicationVersion: '0.7.0 (34)',
+                      applicationVersion: '0.7.0 (35)',
                     ),
                   ),
                 ],

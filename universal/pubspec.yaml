@@ -1,7 +1,7 @@
 name: vpn
 description: PVNetwork Universal VPN and proxy client.
 publish_to: "none"
-version: 0.7.0+34
+version: 0.7.0+35
 
 environment:
   sdk: ">=3.12.0 <4.0.0"
@@ -27,7 +27,17 @@ flutter:
   assets:
     - lib/assets/brand/valley.png
     - lib/assets/fonts/OFL.txt
+    - lib/assets/locales/LICENSES.txt
   fonts:
+    - family: PVText
+      fonts:
+        - asset: lib/assets/locales/PVText.ttf
+    - family: PVHans
+      fonts:
+        - asset: lib/assets/locales/PVHans.ttf
+    - family: PVJapan
+      fonts:
+        - asset: lib/assets/locales/PVJapan.ttf
     - family: Vazirmatn
       fonts:
         - asset: lib/assets/fonts/Vazirmatn-Regular.ttf

@@ -631,9 +631,9 @@ const translations = <String, ({String ar, String ru, String zh, String de, Stri
   ),
   'Connection details': (
     ar: 'تفاصيل الاتصال',
-    ru: 'Сведения о подключении',
+    ru: 'Подробнее',
     zh: '连接详情',
-    de: 'Verbindungsdetails',
+    de: 'Details',
     tr: 'Bağlantı ayrıntıları',
     ja: '接続の詳細',
   ),
