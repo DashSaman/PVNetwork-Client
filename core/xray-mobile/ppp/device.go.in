@@ -1,0 +1,85 @@
+// The only TUN for these clients is the packet interface owned by the host.
+// Each session hands one endpoint to the dialer exactly once.
+package dataplane
+
+import (
+	"io"
+	"net"
+	"sync"
+)
+
+var devices sync.Map
+
+type PVDevice struct {
+	label            string
+	fromHost, toHost chan []byte
+	done             chan struct{}
+	once             sync.Once
+}
+
+func PVReserve(name string) (*PVDevice, error) {
+	d := &PVDevice{name, make(chan []byte, 64), make(chan []byte, 64), make(chan struct{}), sync.Once{}}
+	if _, exists := devices.LoadOrStore(name, d); exists {
+		return nil, net.ErrClosed
+	}
+	return d, nil
+}
+
+func PVOpen(name string) (*PVDevice, error) {
+	d, ok := devices.LoadAndDelete(name)
+	if !ok {
+		return nil, net.ErrClosed
+	}
+	return d.(*PVDevice), nil
+}
+func (d *PVDevice) Name() string          { return d.label }
+func (d *PVDevice) Done() <-chan struct{} { return d.done }
+func (d *PVDevice) Close() error {
+	d.once.Do(func() { devices.CompareAndDelete(d.label, d); close(d.done) })
+	return nil
+}
+func (d *PVDevice) read(ch <-chan []byte, buf []byte) (int, error) {
+	select {
+	case <-d.done:
+		return 0, net.ErrClosed
+	default:
+	}
+	select {
+	case <-d.done:
+		return 0, net.ErrClosed
+	case pkt := <-ch:
+		if len(pkt) > len(buf) {
+			return 0, io.ErrShortBuffer
+		}
+		return copy(buf, pkt), nil
+	}
+}
+func (d *PVDevice) put(ch chan<- []byte, p []byte) (int, error) {
+	select {
+	case <-d.done:
+		return 0, net.ErrClosed
+	default:
+	}
+	// IPCP negotiates IPv4 only. Never send IPv6 as a PPP IPv4 frame.
+	if len(p) < 20 || len(p) > 1500 || p[0]>>4 != 4 {
+		return 0, nil
+	}
+	select {
+	case <-d.done:
+		return 0, net.ErrClosed
+	case ch <- append([]byte(nil), p...):
+		return len(p), nil
+	default:
+		return 0, nil // drop at capacity, never block OS teardown
+	}
+}
+func (d *PVDevice) Read(p []byte) (int, error)  { return d.read(d.fromHost, p) }
+func (d *PVDevice) Write(p []byte) (int, error) { return d.put(d.toHost, p) }
+func (d *PVDevice) Input(p []byte) bool         { n, err := d.put(d.fromHost, p); return err == nil && n > 0 }
+func (d *PVDevice) Output(p []byte) int {
+	n, err := d.read(d.toHost, p)
+	if err != nil {
+		return -1
+	}
+	return n
+}

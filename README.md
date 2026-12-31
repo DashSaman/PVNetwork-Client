@@ -1,5 +1,7 @@
 # PVNetwork VPN
 
+> **Development build.** See the [current platform and release checks](docs/MULTIPLATFORM.md) before installation. The older release descriptions below refer to earlier clients. No store release or complete device coverage is asserted here.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/DashSaman/PVNetwork-Client/pvnetwork-v0.3/branding/private-network-logo.jpg" width="320" alt="PVNetwork VPN">
 </p>

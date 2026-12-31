@@ -1,0 +1,164 @@
+package pvxray
+
+import (
+	"context"
+	"crypto/x509"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/xen0bit/veepin/client"
+	"github.com/xen0bit/veepin/dataplane"
+	"github.com/xen0bit/veepin/l2tp"
+	"github.com/xen0bit/veepin/sstp"
+)
+
+type pppRequest struct{ PvPpp, Server, Username, Password, Psk string }
+
+var hostLabel = regexp.MustCompile("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+var errPPP = errors.New("PPP connection unavailable")
+
+func parsePPP(raw string) (pppRequest, error) {
+	var c pppRequest
+	if len(raw) > 8192 || json.Unmarshal([]byte(raw), &c) != nil || c.Server == "" || len(c.Server) > 253 ||
+		c.Username == "" || c.Password == "" || strings.ContainsAny(c.Username+c.Password+c.Psk, "\r\n\x00") ||
+		!((c.PvPpp == "sstp" && c.Psk == "") || (c.PvPpp == "l2tp-ipsec" && c.Psk != "")) {
+		return pppRequest{}, errPPP
+	}
+	for _, part := range strings.Split(c.Server, ".") {
+		if !hostLabel.MatchString(part) {
+			return pppRequest{}, errPPP
+		}
+	}
+	return c, nil
+}
+
+type pppLink struct {
+	id      uint64
+	device  *dataplane.PVDevice
+	conn    client.Session
+	ip, dns net.IP
+	once    sync.Once
+}
+
+func (p *pppLink) close() {
+	p.once.Do(func() { p.device.Close(); _ = p.conn.Close() })
+}
+
+var pppSeq atomic.Uint64
+var pppLive atomic.Pointer[pppLink]
+var pppLock sync.Mutex
+
+// port and roots are non-default only for in-process, private loopback tests.
+// Neither value can be supplied by a profile or the Flutter channel.
+func dialPPP(req pppRequest, port int, roots *x509.CertPool, natPort int) (*pppLink, error) {
+	id := pppSeq.Add(1) | (1 << 63)
+	name := strconv.FormatUint(id, 10)
+	dev, err := dataplane.PVReserve(name)
+	if err != nil {
+		return nil, errPPP
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 16*time.Second)
+	defer cancel()
+	var sess client.Session
+	var res client.Result
+	logger := slog.New(slog.DiscardHandler)
+	switch req.PvPpp {
+	case "sstp":
+		if port == 0 {
+			port = 443
+		}
+		sess, res, err = sstp.Dial(ctx, sstp.Config{Server: req.Server, Port: port, Username: req.Username, Password: req.Password, RootCAs: roots, TUNName: name, Logger: logger})
+	case "l2tp-ipsec":
+		sess, res, err = l2tp.Dial(ctx, l2tp.Config{Server: req.Server, Port: port, Username: req.Username, Password: req.Password, PSK: req.Psk, TUNName: name, Logger: logger, TestNATPort: natPort})
+	default:
+		err = errPPP
+	}
+	if err != nil || sess == nil {
+		dev.Close()
+		return nil, errPPP
+	}
+	p := &pppLink{id: id, device: dev, conn: sess, ip: res.AssignedIP.To4()}
+	for _, dns := range res.DNS {
+		if dns.To4() != nil && dns.IsGlobalUnicast() {
+			p.dns = dns.To4()
+			break
+		}
+	}
+	// Do not silently use a resolver on the underlying access network.
+	if p.ip == nil || !p.ip.IsGlobalUnicast() || p.dns == nil {
+		p.close()
+		return nil, errPPP
+	}
+	return p, nil
+}
+
+func startPPP(raw string) (uint64, error) {
+	pppLock.Lock()
+	defer pppLock.Unlock()
+	if pppLive.Load() != nil {
+		return 0, errPPP
+	}
+	req, err := parsePPP(raw)
+	if err != nil {
+		return 0, err
+	}
+	p, err := dialPPP(req, 0, nil, 0)
+	if err != nil {
+		return 0, err
+	}
+	pppLive.Store(p)
+	go func() { _ = p.conn.Wait(context.Background()); pppLive.CompareAndSwap(p, nil); p.close() }()
+	return p.id, nil
+}
+func StopPPP() {
+	pppLock.Lock()
+	defer pppLock.Unlock()
+	if p := pppLive.Swap(nil); p != nil {
+		p.close()
+	}
+}
+func RunningPPP() bool { return pppLive.Load() != nil }
+func StartPPP(raw string) (string, error) {
+	id, err := startPPP(raw)
+	if err != nil {
+		return "", err
+	}
+	p := pppLive.Load()
+	if p == nil || p.id != id {
+		return "", errPPP
+	}
+	return p.ip.String() + "," + p.dns.String(), nil
+}
+func PPPAddress(id uint64, dns bool) uint32 {
+	p := pppLive.Load()
+	if p == nil || p.id != id {
+		return 0
+	}
+	if dns {
+		return binary.BigEndian.Uint32(p.dns)
+	}
+	return binary.BigEndian.Uint32(p.ip)
+}
+func PPPInput(id uint64, b []byte) bool {
+	p := pppLive.Load()
+	return p != nil && p.id == id && p.device.Input(b)
+}
+func PPPOutput(id uint64, b []byte) int {
+	p := pppLive.Load()
+	if p == nil || p.id != id {
+		return -1
+	}
+	return p.device.Output(b)
+}
+
+// StartPPPFlow is used only by the Apple packet bridge.
+func StartPPPFlow(raw string) (uint64, error) { return startPPP(raw) }

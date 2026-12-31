@@ -7,3 +7,7 @@ local.properties
 *.keystore
 .env
 .DS_Store
+**/.dart_tool/
+**/.flutter-plugins-dependencies
+**/.packages
+buildhost/

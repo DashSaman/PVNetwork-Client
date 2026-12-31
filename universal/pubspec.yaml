@@ -1,16 +1,24 @@
 name: vpn
 description: PVNetwork Universal VPN and proxy client.
 publish_to: "none"
-version: 0.3.0+30
+version: 0.8.3+39
 
 environment:
-  sdk: ">=3.7.0 <4.0.0"
+  sdk: ">=3.12.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   flutter_secure_storage: 10.3.1
-  file_picker: 11.0.2
+  crypto: 3.0.8
+  file_selector: 1.1.0
+  mobile_scanner: 7.5.1
+  zxing2: 0.2.4
+  openvpn_flutter: 2.0.2
+  in_app_purchase: 3.3.2
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
@@ -20,4 +28,27 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - lib/assets/brand/
+    - lib/assets/brand/valley.png
+    - lib/assets/brand/pvnetwork.jpg
+    - lib/assets/fonts/OFL.txt
+    - lib/assets/locales/LICENSES.txt
+  fonts:
+    - family: PVText
+      fonts:
+        - asset: lib/assets/locales/PVText.ttf
+    - family: PVHans
+      fonts:
+        - asset: lib/assets/locales/PVHans.ttf
+    - family: PVJapan
+      fonts:
+        - asset: lib/assets/locales/PVJapan.ttf
+    - family: Vazirmatn
+      fonts:
+        - asset: lib/assets/fonts/Vazirmatn-Regular.ttf
+          weight: 400
+        - asset: lib/assets/fonts/Vazirmatn-Medium.ttf
+          weight: 500
+        - asset: lib/assets/fonts/Vazirmatn-Bold.ttf
+          weight: 700
+        - asset: lib/assets/fonts/Vazirmatn-ExtraBold.ttf
+          weight: 800

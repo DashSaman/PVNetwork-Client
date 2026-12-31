@@ -1,5 +1,7 @@
 # PVNetwork Protocol Matrix
 
+**Engineering update, 2026-12-31** · See [PPP and channels](MOBILE_PPP_AND_SALES.md). The historical inventory below predates the 0.5.0 engineering branch. OpenVPN, a constrained Xray profile set, single-peer WireGuard, single-port Hysteria2, IKEv2, SSTP and L2TP/IPsec now have client code. PPP uses one of those last two transports. Physical-device E2E is still outstanding.
+
 Last research pass: 2026-08-14
 
 Status: ✅ E2E tested | 🟡 implemented/not fully verified | 🧪 experimental | 📋 planned | ❌ unsupported | ⚠️ legacy/security-sensitive.
