@@ -79,7 +79,7 @@ class PVController extends ChangeNotifier {
     }
     preferences.value = (
       theme: const {'light','dark','system'}.contains(theme) ? theme! : 'light',
-      language: const {'fa','en','ar','ru','zh','system'}.contains(language) ? language! : 'system',
+      language: const {'fa','en','ar','ru','zh','de','tr','ja','system'}.contains(language) ? language! : 'system',
       region: direct,
       probes: probes,
     );

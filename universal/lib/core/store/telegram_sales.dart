@@ -48,8 +48,17 @@ class TelegramSales {
   }
 
   Future<bool> open() async {
+    return _launch(destination);
+  }
+
+  Uri get support => Uri.https('t.me', '/pvnetwork1');
+  Uri get channel => Uri.https('t.me', '/pvnetwork0');
+  Future<bool> openSupport() => _launch(support);
+  Future<bool> openChannel() => _launch(channel);
+
+  Future<bool> _launch(Uri uri) async {
     try {
-      return await _open(destination);
+      return await _open(uri);
     } catch (_) {
       return false;
     }

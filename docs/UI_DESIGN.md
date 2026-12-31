@@ -1,6 +1,6 @@
 # PVNetwork interface
 
-The disclosure and Settings offer English, Persian, Arabic, Russian and Simplified Chinese. Persian and Arabic use right-to-left layouts. The primary action spans the panel and has an 80 logical pixel minimum height. Screen text follows system scaling, with a compact layout on small screens.
+The disclosure and Settings offer Persian, English, Arabic, Simplified Chinese, German, Turkish, Japanese and Russian. Persian and Arabic use right-to-left layouts. The primary action spans the panel and has an 80 logical pixel minimum height. Screen text follows system scaling, with a compact layout on small screens.
 
 ## Internet routing
 

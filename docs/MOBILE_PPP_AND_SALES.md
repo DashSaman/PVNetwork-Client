@@ -1,4 +1,10 @@
-# PVNetwork 0.6.0 development build
+# PVNetwork 0.7.0 development build
+
+## Additional links
+
+Use the paste action for explicit `https-proxy://user:password@host:port` or `socks5s://user:password@host:port` links. SOCKS5 also accepts the `socks5+tls` scheme. The server must support TLS with a trusted certificate. Optional `sni` overrides the certificate name. Omit credentials when no login is required. Only TCP is forwarded through these proxies. DNS is handled before the UDP block. Ordinary HTTPS links are still subscriptions.
+
+Single-peer WireGuard links use `wireguard://privateKey@host:port?address=10.4.0.2%2F32&publickey=peerKey`. The `wg` prefix is also supported. Percent-encode key material, including +, / and =. Optional fields are dns, mtu, keepalive, presharedkey and allowedips. The file importer's full-tunnel and key checks apply. Keep all links private.
 
 ## Connections
 
@@ -9,6 +15,8 @@ Windows keeps system RAS. For Android and Apple, the build stages [Veepin 1.0.0]
 Android stages the bridge before gomobile bind. Apple uses scripts/build_packet.py. Use Go 1.27.2 for those jobs. Local testing runs two loopback tunnel handshakes per transport, compares the IP packet in both directions, checks an untrusted TLS certificate is rejected and verifies cleanup. None of these tests configures the host's network. Also check actual hardware with an authorized endpoint, IPv6 and DNS routing, system consent, mobile data changes and stop/reconnect before production use.
 
 ## Sales
+
+The public [channel](https://t.me/pvnetwork0) lists [support](https://t.me/pvnetwork1) separately from the [sales bot](https://t.me/pvnetwork_bot). All three actions are confined to the direct distribution sales panel. None opens without a tap.
 
 - Configure a verified HTTPS origin with `--dart-define=PV_STORE_ORIGIN=https://store.example.org` for account, product, receipt and restore flows. Replace the example with the publisher's service. Actual prices and availability come from the configured catalog and storefront. Missing configuration leaves direct profile import available.
 - For a privately distributed Android APK, Windows or macOS build only, use `PV_DIRECT_DISTRIBUTION=true` and `PV_TELEGRAM_SALES=pvnetwork_bot` as Dart build defines. The internal workflow uses this sales bot unless the publisher sets a different PV_TELEGRAM_SALES repository variable. The public channel is separate. Changes require a rebuild. Plain builds omit both flags.

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../engine/wireguard_config.dart';
 import '../model/pv_profile.dart';
 
 class ProfileDetectionResult {
@@ -69,6 +70,10 @@ class ProfileDetector {
     'tuic',
     'socks',
     'socks5',
+    'socks5s',
+    'socks5+tls',
+    'https-proxy',
+    'wg',
     'http',
     'https',
     'wireguard',
@@ -79,7 +84,7 @@ class ProfileDetector {
   };
 
   /// Schemes the first-party Xray core can serve today.
-  static const Set<String> _xraySchemes = <String>{'vless', 'vmess', 'trojan', 'ss', 'socks', 'socks5','hysteria2','hy2'};
+  static const Set<String> _xraySchemes = <String>{'vless', 'vmess', 'trojan', 'ss', 'socks', 'socks5','hysteria2','hy2','socks5s','socks5+tls','https-proxy'};
 
   List<ProfileDetectionResult> detectMany(String input, {String sourceType = 'text'}) {
     var raw = input.trim();
@@ -112,6 +117,10 @@ class ProfileDetector {
     final firstLine = raw.split(RegExp(r'\s+')).first;
     final uri = Uri.tryParse(firstLine);
     if (uri != null && supportedSchemes.contains(uri.scheme.toLowerCase())) {
+      if (uri.scheme == 'wireguard' || uri.scheme == 'wg') {
+        if (raw != firstLine) throw const FormatException('Invalid WireGuard link.');
+        return _wireGuardLink(uri, sourceType);
+      }
       if (uri.scheme.toLowerCase() == 'vmess') return _vmess(firstLine, sourceType);
       if (const {'sstp', 'ikev2', 'l2tp-ipsec', 'l2tp'}.contains(uri.scheme)) {
         if (uri.userInfo.isNotEmpty || uri.hasPort || uri.hasQuery || uri.hasFragment ||
@@ -191,14 +200,49 @@ class ProfileDetector {
     );
   }
 
-  ProfileDetectionResult _wireGuard(String raw, String sourceType) {
+  ProfileDetectionResult _wireGuardLink(Uri uri, String sourceType) {
+    // Normalize single-peer links through the same bounded parser as .conf files.
+    Never invalid() => throw const FormatException('Invalid WireGuard link.');
+    final params = uri.queryParametersAll;
+    const fields = {'address','publickey','publicKey','presharedkey','preSharedKey',
+      'dns','mtu','keepalive','allowedips'};
+    if (uri.userInfo.isEmpty || uri.host.isEmpty || !uri.hasPort ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        params.keys.any((key) => !fields.contains(key)) ||
+        params.values.any((values) => values.length != 1) ||
+        (params.containsKey('publickey') && params.containsKey('publicKey')) ||
+        (params.containsKey('presharedkey') && params.containsKey('preSharedKey'))) {
+      invalid();
+    }
+    final q = uri.queryParameters;
+    final key = Uri.decodeComponent(uri.userInfo);
+    final address = q['address'] ?? invalid();
+    final public = q['publickey'] ?? q['publicKey'] ?? invalid();
+    final psk = q['presharedkey'] ?? q['preSharedKey'];
+    if ([key,uri.host,...q.values].any((s) => RegExp(r'[\x00-\x1f#\x7f]').hasMatch(s))) invalid();
+    final host = uri.host.contains(':') ? '[${uri.host}]' : uri.host;
+    final config = [
+      '[Interface]', 'PrivateKey = $key','Address = $address',
+      if (q['dns'] != null) 'DNS = ${q['dns']}',
+      if (q['mtu'] != null) 'MTU = ${q['mtu']}',
+      '[Peer]', 'PublicKey = $public',
+      if (psk != null) 'PresharedKey = $psk',
+      'AllowedIPs = ${q['allowedips'] ?? '0.0.0.0/0'}',
+      'Endpoint = $host:${uri.port}',
+      if (q['keepalive'] != null) 'PersistentKeepalive = ${q['keepalive']}',
+    ].join('\n');
+    WireGuardConfig.parse(config);
+    return _wireGuard(config, sourceType, label: Uri.decodeComponent(uri.fragment).trim());
+  }
+
+  ProfileDetectionResult _wireGuard(String raw, String sourceType, {String? label}) {
     final endpoint = RegExp(r'^\s*Endpoint\s*=\s*([^\r\n]+)', multiLine: true, caseSensitive: false)
         .firstMatch(raw)
         ?.group(1)
         ?.trim();
     return ProfileDetectionResult(
       protocol: 'WireGuard',
-      name: endpoint == null ? 'WireGuard profile' : 'WireGuard · $endpoint',
+      name: label != null && label.isNotEmpty ? label : (endpoint == null ? 'WireGuard profile' : 'WireGuard · $endpoint'),
       sourceType: sourceType,
       rawSource: raw,
       endpoint: endpoint,
@@ -280,12 +324,14 @@ class ProfileDetector {
       'tuic' => 'TUIC',
       'wireguard' => 'WireGuard',
       'socks' || 'socks5' => 'SOCKS5',
+      'socks5s' || 'socks5+tls' => 'SOCKS5 TLS · TCP',
+      'https-proxy' => 'HTTPS CONNECT · TCP',
       _ => scheme.toUpperCase(),
     };
     final label = Uri.decodeComponent(uri.fragment).trim();
     final endpoint = uri.host.isEmpty ? null : '${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
     final q = uri.queryParameters;
-    final security = (q['security'] ?? (const {'trojan','hysteria2','hy2'}.contains(scheme) ? 'tls' : null))?.toLowerCase();
+    final security = (q['security'] ?? (const {'trojan','hysteria2','hy2','socks5s','socks5+tls','https-proxy'}.contains(scheme) ? 'tls' : null))?.toLowerCase();
     final transport = _normalizeTransport(q['type'] ?? q['method']);
     final engine = _xraySchemes.contains(scheme) ? 'xray' : switch (scheme) {
       'hysteria' || 'hysteria2' || 'hy2' || 'tuic' => 'sing-box',
@@ -310,6 +356,7 @@ class ProfileDetector {
         'trojan' => 'trojan',
         'ss' => 'shadowsocks',
         'socks' || 'socks5' => 'socks',
+        'socks5s' || 'socks5+tls' => 'socks5s',
         'hysteria' => 'hysteria',
         'hysteria2' || 'hy2' => 'hysteria2',
         'tuic' => 'tuic',

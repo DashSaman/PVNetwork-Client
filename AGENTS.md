@@ -1,5 +1,10 @@
 # PVNetwork Agent Continuation Protocol
 
+### Eight-language client · 2026-12-31
+
+- [x] Build 34 supersedes the five-language preview from run 52884714680 at 171b894. Recheck all platform archives at the new revision. Preserve store restrictions and verify the language declarations in both Apple bundles.
+- [x] Test the two new TLS proxy protocols twice with local authenticated peers. Keep raw UDP disabled on those links. Reject unrecognized WireGuard URI options and retain the single-peer full-tunnel restriction.
+
 ### Public client preparation · 2026-12-31
 
 - [x] Run 52882283658 at 4bd94ab completed 7/7 jobs including emulator job 163719335743 and the Apple archive checks. Retain the native ownership, staging and version checks.

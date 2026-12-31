@@ -205,14 +205,14 @@ class SettingsPage extends StatelessWidget {
                     title: Text(t('About and licenses', 'درباره و مجوزها')),
                     subtitle: Text(
                       t(
-                        'PVNetwork 0.6.0 • Testing',
-                        'پی‌وی‌نتورک ۰٫۶٫۰ • آزمایشی',
+                        'PVNetwork 0.7.0 • Testing',
+                        'پی‌وی‌نتورک ۰٫۷٫۰ • آزمایشی',
                       ),
                     ),
                     onTap: () => showLicensePage(
                       context: context,
                       applicationName: 'PVNetwork',
-                      applicationVersion: '0.6.0 (33)',
+                      applicationVersion: '0.7.0 (34)',
                     ),
                   ),
                 ],

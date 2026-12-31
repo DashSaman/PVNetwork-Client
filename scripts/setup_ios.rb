@@ -9,6 +9,10 @@ project = Xcodeproj::Project.open(File.join(root, 'Runner.xcodeproj'))
 app = project.targets.find { |t| t.name == 'Runner' }
 abort 'Expected a fresh Runner target' unless app && !project.targets.any? { |t| t.name == 'PVOpenVPN' }
 mac = File.basename(root) == 'macos'
+host_plist = File.join(root, 'Runner', 'Info.plist')
+host_metadata = Xcodeproj::Plist.read_from_path(host_plist)
+host_metadata['CFBundleLocalizations'] = %w[en fa ar zh-Hans de tr ja ru]
+Xcodeproj::Plist.write_to_path(host_metadata, host_plist)
 if mac
   appinfo = File.join(root,'Runner','Configs','AppInfo.xcconfig')
   info = File.read(appinfo)

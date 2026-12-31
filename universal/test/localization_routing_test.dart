@@ -38,7 +38,7 @@ void main() {
     expect(keys.length, greaterThan(150));
     for (final key in keys) {
       expect(translations, contains(key));
-      for (final lang in ['ar', 'ru', 'zh']) {
+      for (final lang in ['ar', 'ru', 'zh', 'de', 'tr', 'ja']) {
         final value = translated(lang, key, '');
         expect(value, isNotEmpty);
         expect(value.contains('{n}'), key.contains('{n}'));
@@ -144,7 +144,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final language in ['ru', 'zh', 'fa', 'ar']) {
+    for (final language in ['ru', 'zh', 'fa', 'de', 'tr', 'ja', 'ar']) {
       await tester.tap(find.byKey(const ValueKey('first-language')));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -248,6 +248,10 @@ void main() {
         await tap(find.byKey(const ValueKey('nav-2')));
         await tap(find.byKey(const ValueKey('telegram-sales')));
         expect(opened.toString(), 'https://t.me/pvnetwork_bot');
+        await tap(find.text(translated(lang, 'Support', 'پشتیبانی')));
+        expect(opened.toString(), 'https://t.me/pvnetwork1');
+        await tap(find.text(translated(lang, 'Channel', 'کانال رسمی')));
+        expect(opened.toString(), 'https://t.me/pvnetwork0');
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         store.dispose();

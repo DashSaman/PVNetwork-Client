@@ -21,6 +21,8 @@ class XrayConfigBuilder {
     'ss',
     'socks',
     'socks5',
+    'socks5s',
+    'https-proxy',
     'http',
     'https',
     'wireguard',
@@ -53,14 +55,20 @@ class XrayConfigBuilder {
     }
     final wg = p.protocol == 'WireGuard' ? WireGuardConfig.parse(p.rawSource) : null;
     final resolver = wg?.resolver;
+    final tcpOnly = const {'https-proxy','socks5s','socks5+tls'}.contains(p.rawSource.trim().split(':').first);
     final dnsPolicy = _normalizeDnsPolicy(p.dnsPolicy);
     final dnsOn = dnsPolicy != 'off';
     if (apple && !dnsOn) {
       throw const FormatException('Apple packet tunnels require a configured DNS resolver.');
     }
+    if (tcpOnly && (dnsPolicy != 'secure' || !dnsOn)) {
+      throw const FormatException('TLS proxy profiles require protected DNS.');
+    }
     final cfg = <String, dynamic>{
       'log': {'loglevel': apple ? 'none' : 'warning'},
-      if (dnsOn) 'dns': resolver == null ? _dnsBlock(dnsPolicy) : {'servers': [resolver], 'queryStrategy': 'UseIPv4'},
+      if (dnsOn) 'dns': tcpOnly
+          ? {'servers':['https://8.8.8.8/dns-query','https://1.1.1.1/dns-query'],'queryStrategy':'UseIPv4'}
+          : resolver == null ? _dnsBlock(dnsPolicy) : {'servers': [resolver], 'queryStrategy': 'UseIPv4'},
       'stats': <String, dynamic>{},
       'policy': {
         'levels': {
@@ -90,11 +98,11 @@ class XrayConfigBuilder {
           {
             'tag': 'dns-out',
             'protocol': 'dns',
-            'settings': {'address': resolver ?? (dnsPolicy == 'cloudflare' ? '1.1.1.1' : '8.8.8.8')},
+            'settings': {if (tcpOnly) 'network':'tcp', 'address': resolver ?? (dnsPolicy == 'cloudflare' ? '1.1.1.1' : '8.8.8.8')},
             'proxySettings': {'tag': 'proxy'},
           },
       ],
-      'routing': _routingBlock(p.routingPolicy, dnsOn, fullTunnel: wg != null),
+      'routing': _routingBlock(p.routingPolicy, dnsOn, fullTunnel: wg != null, tcpOnly: tcpOnly),
     };
     return cfg;
   }
@@ -106,6 +114,10 @@ class XrayConfigBuilder {
     if (raw.startsWith('trojan://')) return _trojan(Uri.parse(raw));
     if (raw.startsWith('vmess://')) return _vmess(raw);
     if (raw.startsWith('ss://')) return _shadowsocks(raw);
+    if (raw.startsWith('https-proxy://') || raw.startsWith('socks5s://') ||
+        raw.startsWith('socks5+tls://')) {
+      return _tlsProxy(Uri.parse(raw));
+    }
     if (raw.startsWith('socks://') || raw.startsWith('socks5://')) return _socks(Uri.parse(raw));
     if (raw.startsWith('http://') || raw.startsWith('https://')) return _httpOutbound(Uri.parse(raw));
     final engine = p.engineRequirements['engine'] ?? p.protocol;
@@ -264,6 +276,25 @@ class XrayConfigBuilder {
     };
   }
 
+  Map<String, dynamic> _tlsProxy(Uri u) {
+    final sni = u.queryParameters['sni'] ?? u.host;
+    if (u.host.isEmpty || !u.hasPort || u.port < 1 || u.port > 65535 ||
+        u.path.isNotEmpty && u.path != '/' ||
+        u.queryParametersAll.entries.any((e) => e.key != 'sni' || e.value.length != 1) ||
+        sni.isEmpty || RegExp(r'[\s\x00-\x1f/\\]').hasMatch(sni) ||
+        u.userInfo.isNotEmpty && (!u.userInfo.contains(':') || u.userInfo.startsWith(':')) ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(Uri.decodeComponent(u.userInfo))) {
+      throw const FormatException('Invalid TLS proxy link.');
+    }
+    final http = u.scheme == 'https-proxy';
+    final out = http ? _httpOutbound(u) : _socks(u);
+    out['streamSettings'] = {
+      'method':'raw','security':'tls',
+      'tlsSettings':{'serverName':sni, if(http) 'alpn':['http/1.1']},
+    };
+    return out;
+  }
+
   Map<String, dynamic> _socks(Uri u) {
     if (u.host.isEmpty || !u.hasPort || u.port < 1 || u.port > 65535) {
       throw const FormatException('Incomplete SOCKS profile.');
@@ -369,7 +400,7 @@ class XrayConfigBuilder {
         _ => {'servers': ['https://8.8.8.8/dns-query', 'https://1.1.1.1/dns-query', '8.8.8.8'], 'queryStrategy': 'UseIPv4'},
       };
 
-  Map<String, dynamic> _routingBlock(String? routingPolicy, bool dnsOn, {required bool fullTunnel}) {
+  Map<String, dynamic> _routingBlock(String? routingPolicy, bool dnsOn, {required bool fullTunnel, required bool tcpOnly}) {
     final rules = <Map<String, dynamic>>[
       if (dnsOn)
         {'type': 'field', 'port': 53, 'inboundTag': ['tun-in'], 'outboundTag': 'dns-out'},
@@ -392,6 +423,8 @@ class XrayConfigBuilder {
       });
       rules.add({'type': 'field', 'ip': ranges.split('\n'), 'outboundTag': 'direct'});
     }
+    // Never attempt an unencrypted SOCKS UDP association. DNS is intercepted first.
+    if (tcpOnly) rules.add({'type':'field','network':'udp','outboundTag':'block'});
     return {'domainStrategy': ranges == null ? 'AsIs' : 'IPIfNonMatch', 'rules': rules};
   }
 

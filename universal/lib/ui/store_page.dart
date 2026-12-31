@@ -128,6 +128,44 @@ class _StorePageState extends State<StorePage> {
                         icon: const Icon(Icons.logout),
                         label: Text(t('Sign out', 'خروج از حساب')),
                       ),
+                    if (s.telegram case final contacts?) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 10,
+                        children: [
+                          for (final contact in [
+                            (
+                              t('Support', 'پشتیبانی'),
+                              contacts.support,
+                              contacts.openSupport,
+                            ),
+                            (
+                              t('Channel', 'کانال رسمی'),
+                              contacts.channel,
+                              contacts.openChannel,
+                            ),
+                          ])
+                            TextButton(
+                              onPressed: () async {
+                                final opened = await contact.$3();
+                                if (opened || !context.mounted) return;
+                                await showPane(
+                                  context,
+                                  t('Telegram did not open', 'تلگرام باز نشد'),
+                                  [
+                                    SelectableText(
+                                      contact.$2.toString(),
+                                      textDirection: TextDirection.ltr,
+                                    ),
+                                  ],
+                                );
+                              },
+                              child: Text(contact.$1),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

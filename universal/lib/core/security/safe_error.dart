@@ -50,7 +50,7 @@ String _safeCode(String code) {
 /// sanitize a network config to be logged verbatim.
 String sanitizeVpnText(String text) {
   var result = text.replaceAll(
-    RegExp(r'(?:vless|vmess|trojan|ss|hysteria2?|hy2|tuic|socks5?|https?|wireguard)://[^\s\]\)\}]+',
+    RegExp(r'(?:vless|vmess|trojan|ss|hysteria2?|hy2|tuic|socks5?(?:s|\+tls)?|https?-proxy|https?|wireguard|wg)://[^\s\]\)\}]+',
         caseSensitive: false),
     '[redacted-config-url]',
   );

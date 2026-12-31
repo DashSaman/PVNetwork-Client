@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Build 34 validation
+
+The eight-language request supersedes build 33 from run 52884714680. Use new binaries only. Legacy proxy URLs can refer to subscription endpoints. Use explicit https-proxy or socks5s links for TCP forwarding. The client blocks unmatched UDP on these links, and never starts a plain SOCKS UDP association. WireGuard links accept a bounded subset of fields. Bare PPP, TUIC, PPTP, arbitrary sing-box or Clash configurations and multi-peer WireGuard are outside this build. A working loopback peer does not certify external routing or payment.
+
 ## Regional routing and launch scope
 
 Run 52882283658 at 4bd94ab passed all jobs, including Android emulator job 163719335743 after the service teardown change, and the two Apple version gates. Build 33 requires a new run. The old Iran rule referenced an unbundled geoip.dat. The new selector uses an embedded CC0 snapshot. Country registration and domain suffixes cannot guarantee physical location, particularly for CDNs and shared hosting. No automatic updates or country overrides from subscriptions. Confirm actual public egress on signed hardware. iOS and store builds exclude external purchasing. Testing the sales link with a captured URI does not confirm order fulfilment.
