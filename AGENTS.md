@@ -1,5 +1,10 @@
 # PVNetwork Agent Continuation Protocol
 
+### Build 38 · 2026-12-31
+
+- [x] Exercise certificate-only panel profiles, the exact Windows DNS compatibility hint, opt-in secure login reuse, failure cleanup and timings after HTTPS connection setup. Two local runs of 188 tests passed.
+- [ ] Recheck all hosted targets. A successful import is independent from server availability. Never send customer files to hosted tests.
+
 ### Build 37 · 2026-12-31
 
 - [x] A local Trojan XHTTP peer rejected nested TCP mux twice at build 36. Keep XHTTP multiplexing native and verify the real data path in both regression rounds. Raw Trojan retains its existing mux setting.

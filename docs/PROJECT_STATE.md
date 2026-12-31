@@ -1,10 +1,12 @@
 # PVNetwork Project State
 
-PVNetwork version: `0.8.1-dev`
+PVNetwork version: `0.8.2-dev`
 Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
 Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
+
+Build 38 accepts the specific OpenVPN DNS compatibility hint from panel exports. Saved OpenVPN logins are optional, stored after a successful handshake, tied to the configuration and removable from the server menu. Certificate-only profiles skip the login prompt. Manual non-Xray tests reuse one HTTP client and time the request after connection setup. Local analysis and two rounds of 188 tests passed. The prior build 37 at 3dabc6c passed all seven jobs in run 52959137057. Keep device egress and publication checks separate.
 
 Build 37 supersedes build 36. Repeated local traffic tests found Trojan over XHTTP rejected the additional TCP mux layer. The client now leaves XHTTP multiplexing to the transport. Dart construction checks cover desktop, Android and Apple and the ninth encrypted peer fixture checks request and response twice. Run 52958424237 at c67cf93 was an intermediate simulator build. Use the next revision for the combined verification.
 

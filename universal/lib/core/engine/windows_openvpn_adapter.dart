@@ -3,16 +3,14 @@ import 'dart:io';
 import 'dart:convert';
 import '../model/pv_profile.dart';
 import 'openvpn_adapter.dart';
-import 'session_adapter.dart';
 import 'vpn_core_adapter.dart';
 
 /// OpenVPN 2.6 x64 runs from the application directory. The private control
 /// pipe carries the profile once. Closing it signals graceful teardown.
-class WindowsOpenVpnAdapter extends SessionAdapter {
-  WindowsOpenVpnAdapter(super.repository, this.ask, {Directory? directory})
+class WindowsOpenVpnAdapter extends OpenVpnSession {
+  WindowsOpenVpnAdapter(super.repository, super.ask, {super.loginPrompt, Directory? directory})
     : directory = directory ?? File(Platform.resolvedExecutable).parent;
   final Directory directory;
-  final AskCredentials ask;
   Process? _process;
   VpnConnectionState _stage = VpnConnectionState.disconnected;
 
@@ -67,7 +65,7 @@ class WindowsOpenVpnAdapter extends SessionAdapter {
   @override
   Future<void> launch(PVProfile profile) async {
     final parsed = OpenVpnProfile.parse(profile.rawSource);
-    final auth = parsed.userPass ? await ask(true, false) : null;
+    final auth = parsed.userPass ? await credentialsFor(profile, parsed) : null;
     if (cancelled) return;
     if (parsed.userPass && auth == null) throw StateError('Sign-in cancelled.');
     final config = prepareConfig(parsed, auth);

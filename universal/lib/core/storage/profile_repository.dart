@@ -77,6 +77,13 @@ class ProfileRepository {
   /// Stable ref for one secret field of one profile.
   static String secretRef(String profileId, String field) => '$profileId.$field';
 
+  // No reference is serialized into a profile. The login can never be
+  // substituted into a configuration or included in a profile export.
+  String _openVpnRef(String id) => secretRef(id, 'openvpnLogin.v1');
+  Future<String?> readOpenVpnLogin(String id) => secrets.read(_openVpnRef(id));
+  Future<void> saveOpenVpnLogin(String id, String value) => secrets.write(_openVpnRef(id), value);
+  Future<void> forgetOpenVpnLogin(String id) => secrets.delete(_openVpnRef(id));
+
   /// Writes [value] for profile [field] and returns the ref to store inside
   /// `PVProfile.secretRefs`.
   Future<String> writeProfileSecret(PVProfile profile, String field, String value) async {
@@ -124,6 +131,9 @@ class ProfileRepository {
 
   /// Deletes every secret attached to [profile] (call on profile removal).
   Future<void> deleteProfileSecrets(PVProfile profile) async {
+    if (profile.engineRequirements['engine'] == 'openvpn') {
+      await forgetOpenVpnLogin(profile.id);
+    }
     // Delete references explicitly so backends that cannot enumerate keys
     // still remove credentials. Also sweep the legacy per-profile namespace.
     for (final ref in profile.secretRefs.values.toSet()) {

@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Panel OpenVPN export and repeated prompts
+
+Build 37 recognized a certificate-only UDP profile but rejected the compatibility hint `ignore-unknown-option block-outside-dns` at engine validation. Build 38 consumes only that exact hint and retains the allowlist for all other directives. Verified all four import names and the certificate-only plugin handoff with a synthetic peer double. Live UDP transport availability is a separate test. Profile logins were previously requested each time. New regression tests cover consent, secure recovery and invalidation. On the device HTTPS path, a controlled 260 ms setup plus a 20 ms request was measured as 284 ms. The new timer starts after connection setup and still requires a 204 response.
+
 ## Trojan XHTTP failed to transfer traffic
 
 Build 36 generated valid JSON but a local XHTTP peer rejected nested TCP mux with “unexpected network TCP”. The receiver observed zero requests twice. The same synthetic accounts and transport transferred a request and response twice after removing mux from XHTTP only. Build 37 covers both XHTTP spellings in Dart and runs the actual XHTTP exchange in the cross-platform loopback suite.

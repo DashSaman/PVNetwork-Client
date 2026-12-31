@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:openvpn_flutter/openvpn_flutter.dart';
 import '../model/pv_profile.dart';
@@ -100,6 +102,12 @@ class OpenVpnProfile {
       }
       final fields = line.split(RegExp(r'[ \t]+'));
       final name = fields.first;
+      // Common in cross-platform exports. Consume only this exact hint.
+      // A separate block-outside-dns directive keeps its original semantics.
+      if (name == 'ignore-unknown-option' &&
+          fields.length == 2 && fields[1] == 'block-outside-dns') {
+        continue;
+      }
       if (!_options.contains(name)) throw const FormatException('Unsupported OpenVPN directive.');
       if (name == 'dev' && !RegExp(r'^dev\s+tun[0-9]*$').hasMatch(line)) {
         throw const FormatException('OpenVPN requires a TUN device.');
@@ -138,13 +146,94 @@ class OpenVpnProfile {
   }
 }
 
-class OpenVpnAdapter extends SessionAdapter {
-  OpenVpnAdapter(super.repository, this.ask, {OpenVPN? plugin, bool? android})
+typedef OpenVpnLogin = ({Credentials credentials, bool remember});
+typedef OpenVpnLoginPrompt = Future<OpenVpnLogin?> Function();
+
+/// One login per immutable profile. A successful handshake is required before
+/// saving. Private key passphrases remain interactive and never enter storage.
+abstract class OpenVpnSession extends SessionAdapter {
+  OpenVpnSession(super.repository, this.ask, {this.loginPrompt});
+  final AskCredentials ask;
+  final OpenVpnLoginPrompt? loginPrompt;
+  final _retry = <String>{};
+  String? _usedLogin;
+  ({String id, String? value})? _pending;
+
+  Future<Credentials?> credentialsFor(PVProfile profile, OpenVpnProfile parsed) async {
+    if (!parsed.userPass && !parsed.keyPass) return null;
+    final prompt = loginPrompt;
+    if (parsed.keyPass || prompt == null) return ask(parsed.userPass, parsed.keyPass);
+    final id = profile.id;
+    final binding = sha256.convert(utf8.encode(parsed.config)).toString();
+    if (!_retry.contains(id)) {
+      try {
+        final saved = await repository.readOpenVpnLogin(id);
+        if (saved != null) {
+          final record = jsonDecode(saved);
+          if (record is Map && record['binding'] == binding &&
+              record['username'] is String && record['password'] is String &&
+              record['username'].isNotEmpty && record['password'].isNotEmpty) {
+            _usedLogin = id;
+            return (username: record['username'] as String, password: record['password'] as String, keyPassword: '');
+          }
+        }
+      } catch (_) {
+        // A locked keychain or corrupt login must not prevent manual entry.
+      }
+    }
+    if (cancelled) return null;
+    final choice = await prompt();
+    if (choice == null || cancelled) return null;
+    final auth = choice.credentials;
+    _pending = (id: id, value: choice.remember ? jsonEncode({
+      'binding': binding, 'username': auth.username, 'password': auth.password,
+    }) : null);
+    return auth;
+  }
+
+  Future<void> rejectSavedLogin() async {
+    final id = _usedLogin;
+    if (id == null) return;
+    _retry.add(id);
+    try { await repository.forgetOpenVpnLogin(id); } catch (_) {}
+  }
+
+  @override
+  Future<void> start(PVProfile profile) async {
+    try {
+      await super.start(profile);
+      if (cancelled || state != VpnConnectionState.connected) return;
+      final save = _pending;
+      if (save == null) return;
+      try {
+        if (save.value == null) {
+          await repository.forgetOpenVpnLogin(save.id);
+        } else {
+          await repository.saveOpenVpnLogin(save.id, save.value!);
+        }
+        _retry.remove(save.id);
+      } catch (_) {
+        // Keep a working tunnel even when secure storage is unavailable.
+        _retry.add(save.id);
+      }
+    } catch (_) {
+      // Some platforms do not distinguish a network error from rejected auth.
+      // Ask on the next attempt without automatically retrying a password.
+      if (!cancelled && _usedLogin != null) _retry.add(_usedLogin!);
+      rethrow;
+    } finally {
+      _pending = null;
+      _usedLogin = null;
+    }
+  }
+}
+
+class OpenVpnAdapter extends OpenVpnSession {
+  OpenVpnAdapter(super.repository, super.ask, {super.loginPrompt, OpenVPN? plugin, bool? android})
     : _plugin = plugin ?? OpenVPN(),
       _android = android ?? Platform.isAndroid;
   final OpenVPN _plugin;
   final bool _android;
-  final AskCredentials ask;
   static const _ios = MethodChannel('com.pvnetwork.vpn/openvpn');
   @override
   String get id => 'openvpn';
@@ -184,7 +273,7 @@ class OpenVpnAdapter extends SessionAdapter {
     final parsed = OpenVpnProfile.parse(profile.rawSource);
     Credentials? auth;
     if (parsed.userPass || parsed.keyPass) {
-      auth = await ask(parsed.userPass, parsed.keyPass);
+      auth = await credentialsFor(profile, parsed);
       if (auth == null || cancelled) throw StateError('Sign-in cancelled.');
     }
     if (_android && !await _plugin.requestPermissionAndroid()) {
@@ -224,6 +313,7 @@ class OpenVpnAdapter extends SessionAdapter {
         : VPNStage.fromRaw(await _ios.invokeMethod<String>('stage'));
     if (stage == VPNStage.connected) return VpnConnectionState.connected;
     if (stage == VPNStage.disconnected || stage == VPNStage.denied) return VpnConnectionState.disconnected;
+    if (stage == VPNStage.auth_failed && ownsSession) await rejectSavedLogin();
     if (stage == VPNStage.error || stage == VPNStage.auth_failed) return VpnConnectionState.error;
     return VpnConnectionState.connecting;
   }

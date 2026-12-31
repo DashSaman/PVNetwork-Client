@@ -32,21 +32,27 @@ class QualityWindow {
 
 /// For non-Xray engines an explicit test follows the device's current routing.
 /// It must never be used as proof of VPN egress.
-Future<int> deviceHttpsTiming() async {
-  final client = HttpClient()
+class DeviceHttpsProbe {
+  final _client = HttpClient()
     ..findProxy = ((_) => 'DIRECT')
     ..connectionTimeout = const Duration(seconds: 4);
-  try {
+  void close() => _client.close(force: true);
+
+  Future<int> sample() async {
+    final request = await _client.getUrl(
+      Uri.https('www.gstatic.com', '/generate_204'),
+    );
+    request.followRedirects = false;
+    // getUrl has opened the connection. Start at the actual request, so
+    // DNS, TCP and TLS setup are not counted as round-trip variation.
     final clock = Stopwatch()..start();
-    return await (() async {
-      final request = await client.getUrl(
-        Uri.https('www.gstatic.com', '/generate_204'),
-      );
-      request.followRedirects = false;
-      final response = await request.close();
-      return response.statusCode == 204 ? clock.elapsedMilliseconds : -1;
-    })().timeout(const Duration(seconds: 8));
-  } finally {
-    client.close(force: true);
+    final response = await request.close();
+    clock.stop();
+    if (response.statusCode != 204) {
+      await response.listen((_) {}).cancel();
+      return -1;
+    }
+    await response.drain<void>();
+    return clock.elapsedMilliseconds;
   }
 }

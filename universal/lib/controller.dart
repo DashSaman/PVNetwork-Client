@@ -118,12 +118,15 @@ class PVController extends ChangeNotifier {
   String? lastError;
   VpnCoreStatistics? stats;
   final _quality = QualityWindow();
+  DeviceHttpsProbe? _deviceProbe;
   bool _measuring = false;
   bool get measuring => _measuring;
   int? get pingMs => _quality.hasResult ? _quality.ping : stats?.latencyMs;
   int? get jitterMs => _quality.hasResult ? _quality.jitter : stats?.jitterMs;
   bool get qualityFailed => !_measuring && _quality.hasResult && _quality.ping == null;
   void _clearQuality() {
+    _deviceProbe?.close();
+    _deviceProbe = null;
     _measuring = false;
     _quality.clear();
   }
@@ -136,13 +139,15 @@ class PVController extends ChangeNotifier {
         linkState == PVLinkState.connected;
     _quality.clear();
     _measuring = true;
+    final probe = session is XrayAdapter ? null : DeviceHttpsProbe();
+    _deviceProbe = probe;
     _notify();
     try {
       for (var i = 0; i < 4 && valid(); i++) {
         int? result;
         try {
           if (!await session.healthCheck() || !valid()) return;
-          result = await (session is XrayAdapter ? session.measureDelay() : deviceHttpsTiming())
+          result = await (session is XrayAdapter ? session.measureDelay() : probe!.sample())
               .timeout(const Duration(seconds: 9));
         } catch (_) {
           // Keep the VPN running if the measurement endpoint is unavailable.
@@ -153,6 +158,8 @@ class PVController extends ChangeNotifier {
         if (i != 3) await Future<void>.delayed(const Duration(milliseconds: 200));
       }
     } finally {
+      probe?.close();
+      if (identical(probe, _deviceProbe)) _deviceProbe = null;
       if (_current(generation)) {
         _measuring = false;
         _notify();
@@ -510,6 +517,7 @@ class PVController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _clearQuality();
     _disposed = true;
     preferences.dispose();
     ++_intentGeneration;

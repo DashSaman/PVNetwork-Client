@@ -16,11 +16,11 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
   String filter = '';
   bool working = false;
   String t(String en, String fa) => labelFor(context, en, fa);
-  Future<void> change(PVProfile p, {bool remove = false}) async {
+  Future<void> change(PVProfile p, {bool remove = false, bool forget = false}) async {
     final c = widget.controller;
     if (working || c.isBusy) return;
     final active = c.activeAdapter != null;
-    final switches = active && p.id != c.selectedId && !remove;
+    final switches = active && p.id != c.selectedId && !remove && !forget;
     if (remove || switches) {
       final label = remove
           ? t('Delete server?', 'سرور حذف شود؟')
@@ -77,7 +77,15 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
     }
     setState(() => working = true);
     try {
-      if (remove) {
+      if (forget) {
+        await c.repository.forgetOpenVpnLogin(p.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(t('Saved login cleared', 'اطلاعات ورود ذخیره‌شده پاک شد')),
+          ));
+        }
+        return;
+      } else if (remove) {
         await c.remove(p.id);
       } else {
         await c.switchProfile(p.id);
@@ -238,12 +246,17 @@ class _ConnectionsPageState extends State<ConnectionsPage> {
                         PopupMenuButton<String>(
                           tooltip: t('Server options', 'گزینه‌های سرور'),
                           enabled: !working && !c.isBusy,
-                          onSelected: (v) => change(p, remove: v == 'delete'),
+                          onSelected: (v) => change(p, remove: v == 'delete', forget: v == 'forget'),
                           itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'use',
                               child: Text(t('Choose', 'انتخاب')),
                             ),
+                            if (p.engineRequirements['engine'] == 'openvpn')
+                              PopupMenuItem(
+                                value: 'forget',
+                                child: Text(t('Forget saved login', 'پاک کردن اطلاعات ورود')),
+                              ),
                             PopupMenuItem(
                               value: 'delete',
                               child: Text(

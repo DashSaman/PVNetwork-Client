@@ -66,6 +66,7 @@ Future<void> main() async {
         c.repository,
         (user, key) =>
             promptCredentials(nav.currentState!.overlay!.context, user, key),
+        loginPrompt: () => promptOpenVpnLogin(nav.currentState!.overlay!.context),
       ),
     );
   }
@@ -75,6 +76,7 @@ Future<void> main() async {
         c.repository,
         (user, key) =>
             promptCredentials(nav.currentState!.overlay!.context, user, key),
+        loginPrompt: () => promptOpenVpnLogin(nav.currentState!.overlay!.context),
       ),
     );
     c.registry.register(

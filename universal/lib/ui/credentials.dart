@@ -2,6 +2,19 @@ import 'package:flutter/material.dart';
 import '../core/engine/openvpn_adapter.dart';
 import 'page_frame.dart';
 
+Future<OpenVpnLogin?> promptOpenVpnLogin(BuildContext context) async {
+  var remember = false;
+  final credentials = await promptCredentials(
+    context,
+    true,
+    false,
+    onRemember: (value) => remember = value,
+  );
+  return credentials == null
+      ? null
+      : (credentials: credentials, remember: remember);
+}
+
 Future<Credentials?> promptCredentials(
   BuildContext context,
   bool user,
@@ -9,7 +22,9 @@ Future<Credentials?> promptCredentials(
   bool ipsec = false,
   bool ikev2 = false,
   bool sstp = false,
+  ValueChanged<bool>? onRemember,
 }) async {
+  var remember = false;
   final fields = List<String>.filled(3, '');
   String t(String en, String fa) => labelFor(context, en, fa);
   return showDialog<Credentials>(
@@ -43,6 +58,27 @@ Future<Credentials?> promptCredentials(
                 if (user) entry(0, t('Username', 'نام کاربری')),
                 if (user) const SizedBox(height: 14),
                 if (user) entry(1, t('Password', 'گذرواژه')),
+                if (onRemember != null &&
+                    user &&
+                    !key &&
+                    !ikev2 &&
+                    !ipsec &&
+                    !sstp)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(
+                      t(
+                        'Save login on this device',
+                        'ذخیرهٔ اطلاعات ورود روی این دستگاه',
+                      ),
+                    ),
+                    value: remember,
+                    onChanged: (value) {
+                      update(() => remember = value ?? false);
+                      onRemember(remember);
+                    },
+                  ),
                 if (ikev2)
                   Text(
                     t(
