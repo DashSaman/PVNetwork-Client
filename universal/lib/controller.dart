@@ -55,7 +55,7 @@ class PVController extends ChangeNotifier {
 
   final ProfileRepository repository;
   final preferences = ValueNotifier<({String theme, String language, bool probes})>(
-    (theme: 'dark', language: 'system', probes: false),
+    (theme: 'light', language: 'system', probes: false),
   );
   Future<void> updatePreferences({String? theme, String? language, bool? probes}) async {
     if (theme != null) await repository.saveTheme(theme);
@@ -69,7 +69,7 @@ class PVController extends ChangeNotifier {
     final core = registry['xray-core'];
     if (core is XrayAdapter) core.probesEnabled = probes;
     preferences.value = (
-      theme: const {'light','dark','system'}.contains(theme) ? theme! : 'dark',
+      theme: const {'light','dark','system'}.contains(theme) ? theme! : 'light',
       language: const {'fa','en','system'}.contains(language) ? language! : 'system',
       probes: probes,
     );

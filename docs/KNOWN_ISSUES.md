@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Large text and small screens
+
+At 320 × 640 and 175% text, the original illustrated layout pushed the action below the fold. A compact text-first variant removes the landscape, keeps server selection and uses paired navigation rows. The English unsupported-server path also needed a compact label at 200%. Both directions now have a hit-test check at 200%. The simulated adapter's broadcast stream teardown requires a separate event-loop turn in widget tests. Check VoiceOver, TalkBack and larger system display settings on hardware.
+
 ## Dialog dismissal regression
 
 On 2ba3950 a 320 × 640 Flutter shell test completed a two-profile manual import and hit `A TextEditingController was used after being disposed` in add_connection.dart. The dialog future completed before its route finished animating. Import, subscription and credential fields now use their widget lifecycle. The two-language navigation test passed at five sizes. The permanent tests in dialog_lifecycle_test.dart exercise reopening, cancel and credential submission.

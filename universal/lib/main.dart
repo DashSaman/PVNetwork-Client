@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'ui/page_frame.dart';
 import 'dart:io';
 import 'core/engine/openvpn_adapter.dart';
 import 'core/engine/ikev2_adapter.dart';
@@ -15,6 +18,11 @@ import 'ui/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Vazirmatn',
+    ], await rootBundle.loadString('lib/assets/fonts/OFL.txt'));
+  });
   final repository = ProfileRepository();
   final c = PVController(
     repository,
@@ -24,14 +32,22 @@ Future<void> main() async {
   );
   final nav = GlobalKey<NavigatorState>();
   if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
-    c.registry.register(Ikev2Adapter(
-      c.repository,
-      (user, key) => promptCredentials(nav.currentState!.overlay!.context, user, key, ikev2: true),
-    ));
+    c.registry.register(
+      Ikev2Adapter(
+        c.repository,
+        (user, key) => promptCredentials(
+          nav.currentState!.overlay!.context,
+          user,
+          key,
+          ikev2: true,
+        ),
+      ),
+    );
     c.registry.register(
       OpenVpnAdapter(
         c.repository,
-        (user, key) => promptCredentials(nav.currentState!.overlay!.context, user, key),
+        (user, key) =>
+            promptCredentials(nav.currentState!.overlay!.context, user, key),
       ),
     );
   }
@@ -39,7 +55,8 @@ Future<void> main() async {
     c.registry.register(
       WindowsOpenVpnAdapter(
         c.repository,
-        (user, key) => promptCredentials(nav.currentState!.overlay!.context, user, key),
+        (user, key) =>
+            promptCredentials(nav.currentState!.overlay!.context, user, key),
       ),
     );
     c.registry.register(
@@ -62,27 +79,22 @@ Future<void> main() async {
         navigatorKey: nav,
         title: 'PVNetwork',
         themeMode: ThemeMode.values.byName(prefs.theme),
-        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff9a6400))),
+        theme: pvTheme(Brightness.light),
         builder: (context, child) {
           final language = prefs.language == 'system'
               ? WidgetsBinding.instance.platformDispatcher.locale.languageCode
               : prefs.language;
           return Directionality(
-            textDirection: language == 'fa' ? TextDirection.rtl : TextDirection.ltr,
+            textDirection: language == 'fa'
+                ? TextDirection.rtl
+                : TextDirection.ltr,
             child: child!,
           );
         },
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xffe6bc61),
-            primary: const Color(0xfff0cc7d),
-            brightness: Brightness.dark,
-          ),
-          scaffoldBackgroundColor: const Color(0xff101115),
-        ),
+        darkTheme: pvTheme(Brightness.dark),
         debugShowCheckedModeBanner: false,
         home: PrivacyGate(
+          onLanguage: (language) => c.updatePreferences(language: language),
           accept: () async {
             await c.load();
             c.checkEngines();

@@ -1,280 +1,611 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-
 import '../controller.dart';
 import 'add_connection.dart';
 import 'brand_mark.dart';
 import 'page_frame.dart';
 
+/// The illustration is decorative. All connection feedback comes from
+/// the controller and remains visible as text with large fonts or no color.
+class Valley extends StatelessWidget {
+  const Valley({super.key, required this.sky});
+  final Color sky;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'lib/assets/brand/valley.png',
+              fit: BoxFit.cover,
+              alignment: const Alignment(0, -.17),
+              filterQuality: FilterQuality.medium,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0x72082950)
+                  : null,
+              colorBlendMode: BlendMode.srcATop,
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [sky, sky.withValues(alpha: 0)],
+                  stops: const [0, .19],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.controller, required this.openConnections});
+  const HomePage({
+    super.key,
+    required this.controller,
+    required this.openConnections,
+    this.openPlans,
+  });
   final PVController controller;
   final VoidCallback openConnections;
+  final VoidCallback? openPlans;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
+      final c = controller;
+      final p = c.selected;
+      final state = c.linkState;
+      final connected = state == PVLinkState.connected;
+      final stopping = state == PVLinkState.disconnecting;
+      final failed = state == PVLinkState.error;
+      final needsStop = failed && c.activeAdapter != null;
+      final unavailable =
+          p != null &&
+          c.hasEngine(p) == false &&
+          !connected &&
+          !c.isBusy &&
+          !needsStop;
+      final theme = Theme.of(context);
+      final dark = theme.brightness == Brightness.dark;
+      final colors = theme.colorScheme;
+      final sky = Color(dark ? 0xff122e51 : 0xffd0eaff);
+      final startSky = Color(dark ? 0xff0a1a31 : 0xfff4faff);
+      final accent = Color(dark ? 0xff72e8c2 : 0xff00684f);
       String t(String en, String fa) => labelFor(context, en, fa);
-      final profile = controller.selected;
-      final state = controller.linkState;
-      final stats = controller.stats;
-      final adapter = controller.adapterFor(profile);
-
       final status = switch (state) {
-        PVLinkState.disconnected => (t('●  Not connected', '●  قطع'), Colors.transparent),
-        PVLinkState.connecting => (t('●  Connecting…', '●  در حال اتصال…'), Colors.amber),
-        PVLinkState.connected => (t('●  Connected', '●  متصل'), Colors.green),
-        PVLinkState.disconnecting => (t('●  Disconnecting…', '●  در حال قطع…'), Colors.orange),
-        PVLinkState.error => (t('●  Connection error', '●  خطا در اتصال'), Colors.red),
+        PVLinkState.connected => t('Connected', 'وصل هستید'),
+        PVLinkState.connecting => t('Connecting…', 'در حال اتصال…'),
+        PVLinkState.disconnecting => t('Disconnecting…', 'در حال قطع اتصال…'),
+        PVLinkState.error =>
+          needsStop
+              ? t('Check connection', 'وضعیت اتصال نامشخص است')
+              : t('Couldn’t connect', 'اتصال برقرار نشد'),
+        PVLinkState.disconnected => t('Not connected', 'وصل نیستید'),
       };
+      final tip = switch (state) {
+        PVLinkState.connected => t('Your VPN is on.', 'اتصال VPN برقرار است.'),
+        PVLinkState.connecting => t(
+          'You can cancel at any time.',
+          'می‌توانید اتصال را لغو کنید.',
+        ),
+        PVLinkState.disconnecting => t(
+          'Please wait a moment.',
+          'کمی صبر کنید.',
+        ),
+        PVLinkState.error =>
+          needsStop
+              ? t(
+                  'Try disconnecting again.',
+                  'دوباره دکمهٔ قطع اتصال را بزنید.',
+                )
+              : t(
+                  'Check your internet or choose another server.',
+                  'اینترنت را بررسی کنید یا سرور دیگری انتخاب کنید.',
+                ),
+        PVLinkState.disconnected =>
+          p == null
+              ? t(
+                  'Add a server to get started.',
+                  'برای شروع، یک سرور اضافه کنید.',
+                )
+              : unavailable
+              ? t(
+                  'Choose a server supported by this device.',
+                  'این سرور روی دستگاه شما پشتیبانی نمی‌شود.',
+                )
+              : t(
+                  'Tap Connect when you’re ready.',
+                  'برای شروع، دکمهٔ اتصال را بزنید.',
+                ),
+      };
+      final action = switch (state) {
+        PVLinkState.connected => t('Disconnect', 'قطع اتصال'),
+        PVLinkState.connecting => t('Cancel', 'لغو اتصال'),
+        PVLinkState.disconnecting => t('Disconnecting…', 'در حال قطع اتصال…'),
+        _ =>
+          needsStop
+              ? t('Retry disconnect', 'دوباره قطع کن')
+              : p == null
+              ? t('Add a server', 'افزودن سرور')
+              : unavailable
+              ? t('Choose another server', 'انتخاب سرور دیگر')
+              : failed
+              ? t('Try again', 'تلاش دوباره')
+              : t('Connect', 'اتصال'),
+      };
+      void toggle() {
+        if (stopping) return;
+        if (c.activeAdapter != null ||
+            connected ||
+            state == PVLinkState.connecting) {
+          c.disconnect();
+        } else if (p == null) {
+          showAddConnection(context, c);
+        } else if (unavailable) {
+          openConnections();
+        } else {
+          c.connect();
+        }
+      }
 
-      final card = Card(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(color: status.$2, shape: BoxShape.circle),
+      final headline = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            liveRegion: true,
+            header: true,
+            child: Text(
+              status,
+              key: const ValueKey('connection-status'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 32,
+                height: 1.45,
+                fontWeight: FontWeight.w800,
+                color: connected
+                    ? accent
+                    : failed
+                    ? colors.error
+                    : colors.onSurface,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tip,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: colors.onSurfaceVariant,
+              fontSize: 17,
+              height: 1.65,
+            ),
+          ),
+        ],
+      );
+      final help = IconButton.filledTonal(
+        tooltip: t('How to connect', 'راهنمای اتصال'),
+        onPressed: () => _help(context),
+        style: IconButton.styleFrom(
+          backgroundColor: colors.surface.withValues(alpha: .86),
+          foregroundColor: colors.onSurface,
+          minimumSize: const Size(48, 48),
+        ),
+        icon: const Icon(Icons.help_outline_rounded, size: 26),
+      );
+      final largeText = MediaQuery.textScalerOf(context).scale(16) > 20.8;
+      final panel = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (p != null) ...[
+            Material(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                key: const ValueKey('change-server'),
+                onTap: c.isBusy ? null : openConnections,
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
                   ),
-                  const SizedBox(width: 8),
-                  Text(status.$1, style: const TextStyle(fontWeight: FontWeight.w800)),
-                ],
-              ),
-              const SizedBox(height: 20),
-              const BrandMark(size: 148),
-              const SizedBox(height: 16),
-              Text(
-                profile?.name ?? t('Choose a connection', 'یک اتصال انتخاب کنید'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                profile?.endpoint ??
-                    t(
-                      'Import your own profile or use a PVNetwork service',
-                      'کانفیگ شخصی یا سرویس پی‌وی‌نتورک را اضافه کنید',
-                    ),
-                textAlign: TextAlign.center,
-              ),
-              if (profile != null && controller.hasEngine(profile) == false)
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Text(
-                    'این پروفایل ذخیره شده است. موتور اتصال آن در این نسخه روی دستگاه شما در دسترس نیست.',
-                    textDirection: TextDirection.rtl,
-                    textAlign: TextAlign.center,
+                  child: Row(
+                    children: [
+                      if (!largeText)
+                        ItemSymbol(
+                          connected
+                              ? Icons.verified_user_rounded
+                              : Icons.public_rounded,
+                        ),
+                      if (!largeText) const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (!largeText || unavailable)
+                              Text(
+                                unavailable
+                                    ? t('Unavailable', 'پشتیبانی نمی‌شود')
+                                    : t('Selected server', 'سرور انتخابی'),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            Text(
+                              p.name,
+                              style: theme.textTheme.titleMedium,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: colors.onSurfaceVariant,
+                        size: 27,
+                      ),
+                    ],
                   ),
                 ),
-              if (profile != null) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    Chip(label: Text(profile.protocol)),
-                    if (profile.transport != null) Chip(label: Text(profile.transport!)),
-                    if (profile.security != null && profile.security != 'none')
-                      Chip(label: Text(profile.security!.toUpperCase())),
-                  ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          FilledButton(
+            key: const ValueKey('main-action'),
+            onPressed: stopping ? null : toggle,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(66),
+              backgroundColor: connected
+                  ? (dark ? const Color(0xff81e6c6) : const Color(0xff006a54))
+                  : null,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(21),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  c.isBusy
+                      ? Icons.close_rounded
+                      : p == null
+                      ? Icons.add_rounded
+                      : unavailable
+                      ? Icons.dns_outlined
+                      : Icons.power_settings_new_rounded,
+                  size: 29,
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    action,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      height: 1.4,
+                    ),
+                  ),
                 ),
               ],
-              if (controller.lastError != null) ...[
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Card(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Row(
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (p == null)
+            TextButton.icon(
+              onPressed: () => showSubscriptionDialog(context, c),
+              icon: const Icon(Icons.link_rounded, size: 25),
+              label: Text(
+                t('I have a subscription link', 'لینک اشتراک دارم'),
+                textAlign: TextAlign.center,
+              ),
+            )
+          else
+            TextButton.icon(
+              onPressed: () => _details(context),
+              icon: const Icon(Icons.info_outline_rounded, size: 22),
+              label: Text(
+                failed
+                    ? t('View error details', 'جزئیات خطا')
+                    : t('Connection details', 'جزئیات اتصال'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+        ],
+      );
+      return LayoutBuilder(
+        builder: (context, box) {
+          final desktop = box.maxWidth >= 790;
+          final side = MediaQuery.sizeOf(context).width >= 920;
+          if (desktop) {
+            return ColoredBox(
+              color: colors.surface,
+              child: Row(
+                textDirection: TextDirection.ltr,
+                children: [
+                  Expanded(
+                    flex: 11,
+                    child: ColoredBox(
+                      color: sky,
+                      child: Stack(
+                        fit: StackFit.expand,
                         children: [
-                          Expanded(
-                            child: Text(
-                              controller.lastError!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.onErrorContainer,
-                                fontSize: 12,
-                              ),
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: FractionallySizedBox(
+                              heightFactor: .9,
+                              widthFactor: 1,
+                              child: Valley(sky: sky),
                             ),
                           ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: controller.clearError,
-                            icon: const Icon(Icons.close, size: 18),
-                          ),
+                          if (!side)
+                            const SafeArea(
+                              child: Align(
+                                alignment: Alignment.topLeft,
+                                child: Padding(
+                                  padding: EdgeInsets.all(28),
+                                  child: Wordmark(),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
                   ),
-                ),
-              ],
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: profile == null
-                      ? openConnections
-                      : state == PVLinkState.disconnecting
-                      ? null
-                      : () => _toggle(context),
-                  icon: Icon(switch (state) {
-                    PVLinkState.connected => Icons.power_settings_new,
-                    PVLinkState.connecting => Icons.close,
-                    PVLinkState.disconnecting => Icons.hourglass_top,
-                    _ => Icons.hub,
-                  }),
-                  label: Text(switch (state) {
-                    PVLinkState.connected => t('Disconnect', 'قطع اتصال'),
-                    PVLinkState.connecting => t('Cancel connection', 'لغو اتصال'),
-                    PVLinkState.disconnecting => t('Disconnecting…', 'در حال قطع…'),
-                    PVLinkState.error =>
-                      controller.activeAdapter == null
-                          ? t('Retry', 'تلاش دوباره')
-                          : t('Retry disconnect', 'تلاش دوباره برای قطع'),
-                    _ => profile == null ? t('Select connection', 'انتخاب اتصال') : t('Connect', 'اتصال'),
-                  }),
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      final info = Card(
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t('Status', 'وضعیت'),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
-              ),
-              _line(Icons.dns_outlined, t('Server', 'سرور'), profile?.endpoint ?? '—'),
-              _line(Icons.security_outlined, t('Protocol', 'پروتکل'), profile?.protocol ?? '—'),
-              _line(
-                Icons.speed,
-                t('Latency', 'تأخیر'),
-                stats?.latencyMs != null && stats!.latencyMs! > 0 ? '${stats.latencyMs} ms' : '—',
-              ),
-              _line(
-                Icons.verified_outlined,
-                t('Proxy data path', 'مسیر ترافیک'),
-                state == PVLinkState.connected && stats?.latencyMs != null && stats!.latencyMs! >= 0
-                    ? t('HTTPS probe verified', 'آزمون HTTPS موفق بود')
-                    : t('Not verified', 'بررسی نشده'),
-              ),
-              _line(
-                Icons.swap_vert,
-                t('Traffic', 'ترافیک'),
-                stats == null
-                    ? '—'
-                    : '↑ ${humanBytes(stats.uploadBytes)}  ↓ ${humanBytes(stats.downloadBytes)}',
-              ),
-              _line(Icons.public, t('Engine', 'موتور اتصال'), adapter?.id ?? '—'),
-            ],
-          ),
-        ),
-      );
-
-      return PageFrame(
-        title: 'PVNetwork',
-        child: LayoutBuilder(
-          builder: (context, box) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t('Universal VPN & Proxy Client', 'اتصال به سرویس‌های VPN و پروکسی'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 18),
-              if (box.maxWidth >= 760)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 6, child: card),
-                    const SizedBox(width: 18),
-                    Expanded(flex: 4, child: info),
-                  ],
-                )
-              else ...[
-                card,
-                const SizedBox(height: 14),
-                info,
-              ],
-              const SizedBox(height: 22),
-              Text(
-                t('Quick actions', 'دسترسی سریع'),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.add_link),
-                    label: Text(t('Add connection', 'افزودن اتصال')),
-                    onPressed: () => showAddConnection(context, controller),
-                  ),
-                  ActionChip(
-                    avatar: const Icon(Icons.content_paste),
-                    label: Text(t('Clipboard', 'حافظهٔ موقت')),
-                    onPressed: () => importClipboard(context, controller),
-                  ),
-                  ActionChip(
-                    avatar: const Icon(Icons.file_open),
-                    label: Text(t('Import file', 'ورود فایل')),
-                    onPressed: () => importFile(context, controller),
+                  Expanded(
+                    flex: 10,
+                    child: SafeArea(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(30, 18, 30, 24),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 430),
+                            child: Column(
+                              children: [
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: help,
+                                ),
+                                const SizedBox(height: 28),
+                                headline,
+                                const SizedBox(height: 36),
+                                panel,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
+            );
+          }
+          final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          final short = box.maxHeight < 620 || scale > 1.3;
+          final pad = box.maxWidth < 360 ? 16.0 : 23.0;
+          if (scale > 1.3 || box.maxHeight < 465) {
+            return ColoredBox(
+              color: colors.surface,
+              child: SafeArea(
+                bottom: false,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(pad, 8, pad, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              liveRegion: true,
+                              header: true,
+                              child: Text(
+                                status,
+                                key: const ValueKey('connection-status'),
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  color: connected ? accent : colors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                          help,
+                        ],
+                      ),
+                      if (failed || p == null) Text(tip),
+                      const SizedBox(height: 18),
+                      panel,
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+          final artwork = math.min(box.maxWidth * .63, short ? 155.0 : 235.0);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [startSky, sky, sky],
+                stops: const [0, .16, 1],
+              ),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: CustomScrollView(
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            pad,
+                            short ? 8 : 16,
+                            pad,
+                            0,
+                          ),
+                          child: Row(
+                            textDirection: TextDirection.ltr,
+                            children: [
+                              if (!side)
+                                const Expanded(child: Wordmark())
+                              else
+                                const Spacer(),
+                              help,
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: short ? 10 : 28),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: pad),
+                          child: headline,
+                        ),
+                        SizedBox(height: short ? 4 : 14),
+                        Expanded(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: artwork),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Valley(sky: sky),
+                                Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Container(
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      color: colors.surface,
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(26),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Container(
+                          color: colors.surface,
+                          alignment: Alignment.center,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 560),
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                pad,
+                                short ? 0 : 4,
+                                pad,
+                                short ? 8 : 14,
+                              ),
+                              child: panel,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       );
     },
   );
-
-  void _toggle(BuildContext context) {
-    final profile = controller.selected;
-    if (profile == null) return;
-    if (controller.activeAdapter != null ||
-        controller.linkState == PVLinkState.connected ||
-        controller.linkState == PVLinkState.connecting) {
-      controller.disconnect();
-      return;
-    }
-    final adapter = controller.adapterFor(profile);
-    if (adapter == null) {
-      showEngineNotice(context, profile.engineRequirements['engine'] ?? profile.protocol);
-      return;
-    }
-    controller.connect();
-  }
-
-  Widget _line(IconData icon, String name, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
-    child: Row(
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: 10),
-        Expanded(child: Text(name)),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: const TextStyle(fontWeight: FontWeight.w700),
+  void _help(BuildContext context) {
+    String t(String en, String fa) => labelFor(context, en, fa);
+    final steps = [
+      t(
+        'Copy the link your VPN provider sent you, or save the file.',
+        'لینک سرویس خود را کپی کنید یا فایل آن را در دستگاه ذخیره کنید.',
+      ),
+      t(
+        'Choose Add a server. Select the link or file option.',
+        '«افزودن سرور» را بزنید و لینک یا فایل خود را وارد کنید.',
+      ),
+      t(
+        'Choose your server, tap Connect and approve the system VPN request.',
+        'سرور را انتخاب کنید، «اتصال» را بزنید و درخواست VPN دستگاه را تأیید کنید.',
+      ),
+      t(
+        'To stop, return here and tap Disconnect.',
+        'برای پایان کار، همین‌جا «قطع اتصال» را بزنید.',
+      ),
+    ];
+    showPane(context, t('How to connect', 'چطور وصل شوم؟'), [
+      for (int i = 0; i < steps.length; i++)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(radius: 17, child: Text(t('${i + 1}', '۱۲۳۴'[i]))),
+              const SizedBox(width: 14),
+              Expanded(child: Text(steps[i])),
+            ],
           ),
         ),
-      ],
-    ),
-  );
+      if (openPlans != null)
+        Builder(
+          builder: (ctx) => TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              openPlans!();
+            },
+            child: Text(t('My subscription', 'اشتراک من')),
+          ),
+        ),
+    ]);
+  }
+
+  void _details(BuildContext context) {
+    String t(String en, String fa) => labelFor(context, en, fa);
+    final c = controller, p = c.selected, stats = c.stats;
+    final verified =
+        c.linkState == PVLinkState.connected && (stats?.latencyMs ?? -1) >= 0;
+    final values = [
+      if (c.lastError != null) (t('Error', 'پیام فنی'), c.lastError!),
+      if (p?.endpoint != null) (t('Server', 'نشانی سرور'), p!.endpoint!),
+      if (p != null)
+        (
+          t('Protocol', 'پروتکل'),
+          [p.protocol, ?p.transport, ?p.security].join(' · '),
+        ),
+      if (c.adapterFor(p) != null)
+        (t('Engine', 'موتور اتصال'), c.adapterFor(p)!.id),
+      if (verified) (t('Latency', 'زمان پاسخ'), '${stats!.latencyMs} ms'),
+      (
+        t('HTTPS check', 'بررسی ارتباط HTTPS'),
+        verified ? t('Passed', 'موفق') : t('Not verified', 'تأیید نشده'),
+      ),
+      if (stats != null)
+        (t('Download', 'دریافت'), humanBytes(stats.downloadBytes)),
+      if (stats != null) (t('Upload', 'ارسال'), humanBytes(stats.uploadBytes)),
+    ];
+    showPane(context, t('Connection details', 'جزئیات اتصال'), [
+      for (final item in values)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(item.$1),
+          subtitle: Text(item.$2),
+        ),
+    ]);
+  }
 }
 
 String humanBytes(int bytes) {
@@ -287,17 +618,4 @@ String humanBytes(int bytes) {
     unit++;
   }
   return '${value.toStringAsFixed(value >= 100 ? 0 : 1)} ${units[unit]}';
-}
-
-void showEngineNotice(BuildContext context, String engine) {
-  showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Engine not enabled yet'),
-      content: Text(
-        'This profile needs "$engine". No matching VPN engine is available on this device. No connection has been started.',
-      ),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
-    ),
-  );
 }

@@ -1,5 +1,11 @@
 # PVNetwork Agent Continuation Protocol
 
+### Accessible interface · 2026-12-31
+
+- [x] Run 52872401352 at b7e00e4 passed 7/7 checks before the visual redesign. Three TCP replies in emulator job 163687052489, two Windows launches and three Swift/Go replies on macOS.
+- [x] Replace the dashboard with a single primary action, four destinations and adaptive large-print layout. Exercise navigation and controller state changes in both directions with a stub. Bundle Vazirmatn and its license.
+- [~] Recheck all artifacts at 0.4.0+31. Signed hardware, physical screen reader testing, real egress, live payments and user research remain separate.
+
 ### Packet-flow milestone · 2026-12-31
 
 - [x] Reproduce the focused text-field dismissal error on 2ba3950, correct all three dialog lifetimes and retest navigation in both directions at five widths. Add regression tests for repeating cancel and submitting credentials.

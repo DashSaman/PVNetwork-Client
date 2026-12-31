@@ -80,7 +80,7 @@ ext.build_configurations.each do |cfg|
   cfg.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER'=>"#{bundle}.OpenVPN",
     'PRODUCT_NAME'=>'PVOpenVPN', 'PRODUCT_MODULE_NAME'=>'PVOpenVPN',
     'INFOPLIST_FILE'=>'PVOpenVPN/Info.plist', 'SWIFT_VERSION'=>'5.0', 'SKIP_INSTALL'=>'YES',
-    'APPLICATION_EXTENSION_API_ONLY'=>'YES', 'CURRENT_PROJECT_VERSION'=>'30','MARKETING_VERSION'=>'0.3.0',
+    'APPLICATION_EXTENSION_API_ONLY'=>'YES', 'CURRENT_PROJECT_VERSION'=>'31','MARKETING_VERSION'=>'0.4.0',
     'GENERATE_INFOPLIST_FILE'=>'NO')
   cfg.build_settings['TARGETED_DEVICE_FAMILY'] = '1,2' unless mac
   # OpenVPNAdapter is a static Swift package. Its Objective-C objects refer to

@@ -7,7 +7,10 @@ import '../core/security/safe_error.dart';
 import '../core/import/subscription.dart';
 import 'page_frame.dart';
 
-Future<void> showAddConnection(BuildContext context, PVController controller) async {
+Future<void> showAddConnection(
+  BuildContext context,
+  PVController controller,
+) async {
   String t(String en, String fa) => labelFor(context, en, fa);
   await showModalBottomSheet<void>(
     context: context,
@@ -16,26 +19,66 @@ Future<void> showAddConnection(BuildContext context, PVController controller) as
     builder: (sheetContext) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(t('Add connection','افزودن اتصال'), style: Theme.of(sheetContext).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 12),
-          _Tile(Icons.content_paste, t('Paste from clipboard','ورود از حافظهٔ موقت'), 'VLESS, VMess, Trojan, Shadowsocks, Hysteria2', () async {
-            Navigator.pop(sheetContext);
-            await importClipboard(context, controller);
-          }),
-          _Tile(Icons.file_open, t('Import file','ورود از فایل'), t('OpenVPN .ovpn and WireGuard .conf. JSON and YAML are saved only.', 'فایل‌های OpenVPN و WireGuard. فایل‌های JSON و YAML فقط ذخیره می‌شوند.'), () async {
-            Navigator.pop(sheetContext);
-            await importFile(context, controller);
-          }),
-          _Tile(Icons.link, t('Subscription URL','لینک اشتراک'), t('Preview a server list before saving it', 'پیش‌نمایش فهرست سرورها پیش از ذخیره'), () {
-            Navigator.pop(sheetContext);
-            showSubscriptionDialog(context, controller);
-          }),
-          _Tile(Icons.edit_note, t('Manual configuration','ورود دستی'), t('Paste or type a complete configuration','متن کامل تنظیمات اتصال را وارد کنید'), () {
-            Navigator.pop(sheetContext);
-            showManualDialog(context, controller);
-          }),
-        ])),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                t('Add a server', 'افزودن سرور'),
+                style: Theme.of(sheetContext).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              _Tile(
+                Icons.content_paste,
+                t('Paste a link', 'چسباندن لینک'),
+                t(
+                  'Use the link you just copied',
+                  'لینکی را که کپی کرده‌اید وارد کنید',
+                ),
+                () async {
+                  Navigator.pop(sheetContext);
+                  await importClipboard(context, controller);
+                },
+              ),
+              _Tile(
+                Icons.file_open_outlined,
+                t('Choose a file', 'انتخاب فایل'),
+                t(
+                  'OpenVPN, WireGuard or a text file',
+                  'فایل OpenVPN، وایرگارد یا متن',
+                ),
+                () async {
+                  Navigator.pop(sheetContext);
+                  await importFile(context, controller);
+                },
+              ),
+              _Tile(
+                Icons.link,
+                t('Subscription link', 'لینک اشتراک'),
+                t(
+                  'Preview servers before saving',
+                  'فهرست سرورها را پیش از ذخیره ببینید',
+                ),
+                () {
+                  Navigator.pop(sheetContext);
+                  showSubscriptionDialog(context, controller);
+                },
+              ),
+              _Tile(
+                Icons.edit_note,
+                t('Manual configuration', 'ورود دستی'),
+                t(
+                  'Type or paste full settings',
+                  'مشخصات سرور را خودتان وارد کنید',
+                ),
+                () {
+                  Navigator.pop(sheetContext);
+                  showManualDialog(context, controller);
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );
@@ -50,24 +93,45 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-          leading: CircleAvatar(child: Icon(icon)),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onTap,
-        ),
-      );
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      leading: ItemSymbol(icon),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    ),
+  );
 }
 
-Future<void> importClipboard(BuildContext context, PVController controller) async {
+Future<void> importClipboard(
+  BuildContext context,
+  PVController controller,
+) async {
   try {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final value = data?.text?.trim() ?? '';
-    if (value.isEmpty) throw const FormatException('Clipboard does not contain configuration text.');
+    if (value.isEmpty) {
+      throw const FormatException(
+        'Clipboard does not contain configuration text.',
+      );
+    }
+    if (!value.contains('\n') && value.startsWith('https://')) {
+      if (context.mounted) {
+        await showSubscriptionDialog(context, controller, initialUrl: value);
+      }
+      return;
+    }
     await controller.addRaw(value, source: 'clipboard');
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connection imported.')));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            labelFor(context, 'Connection imported.', 'سرور اضافه شد.'),
+          ),
+        ),
+      );
+    }
   } catch (error) {
     if (context.mounted) _error(context, error);
   }
@@ -82,103 +146,262 @@ Future<void> importFile(BuildContext context, PVController controller) async {
     const extensions = <String>{'ovpn', 'conf', 'json', 'yaml', 'yml', 'txt'};
     final extension = picked.name.split('.').last.toLowerCase();
     if (!extensions.contains(extension)) {
-      throw const FormatException('Unsupported file format. Select .ovpn, .conf, .json, .yaml, .yml or .txt.');
+      throw const FormatException(
+        'Unsupported file format. Select .ovpn, .conf, .json, .yaml, .yml or .txt.',
+      );
     }
     if (await picked.length() > 2 * 1024 * 1024) {
-      throw const FormatException('Configuration file exceeds the 2 MiB import limit.');
+      throw const FormatException(
+        'Configuration file exceeds the 2 MiB import limit.',
+      );
     }
     final raw = await picked.readAsString();
-    if (raw.trim().isEmpty) throw const FormatException('The selected file is empty or unreadable.');
+    if (raw.trim().isEmpty) {
+      throw const FormatException('The selected file is empty or unreadable.');
+    }
     await controller.addRaw(raw, source: 'file:$extension');
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File imported.')));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(labelFor(context, 'File imported.', 'فایل وارد شد.')),
+        ),
+      );
+    }
   } catch (error) {
     if (context.mounted) _error(context, error);
   }
 }
 
-Future<void> showManualDialog(BuildContext context, PVController controller) async {
+Future<void> showManualDialog(
+  BuildContext context,
+  PVController controller,
+) async {
+  String t(String en, String fa) => labelFor(context, en, fa);
   var value = '';
   var busy = false;
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Manual configuration'),
-      content: SingleChildScrollView(child: SizedBox(width: 640, child: TextField(onChanged: (text) => value = text, minLines: 5, maxLines: 12, autocorrect: false, enableSuggestions: false, enableIMEPersonalizedLearning: false, decoration: const InputDecoration(hintText: 'Paste one server per line.\nIKEv2 on Android 13+, Apple and Windows: ikev2://host\nWindows: sstp://host or l2tp-ipsec://host.')))),
+      title: Text(t('Manual configuration', 'ورود دستی')),
+      scrollable: true,
+      content: SizedBox(
+        width: 540,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              t(
+                'Paste one server link per line.',
+                'لینک هر سرور را در یک خط جداگانه وارد کنید.',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              textDirection: TextDirection.ltr,
+              onChanged: (text) => value = text,
+              minLines: 3,
+              maxLines: 8,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              decoration: const InputDecoration(
+                hintText: 'ikev2://vpn.example.org',
+              ),
+            ),
+          ],
+        ),
+      ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-        FilledButton(onPressed: () async {
-          if (busy) return;
-          busy = true;
-          try {
-            await controller.addRaw(value, source: 'manual');
-            if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) Navigator.pop(dialogContext);
-          } catch (error) {
-            if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) _error(dialogContext, error);
-          } finally {
-            busy = false;
-          }
-        }, child: const Text('Import')),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(t('Cancel', 'انصراف')),
+        ),
+        FilledButton(
+          onPressed: () async {
+            if (busy) return;
+            busy = true;
+            try {
+              await controller.addRaw(value, source: 'manual');
+              if (dialogContext.mounted &&
+                  ModalRoute.of(dialogContext)?.isCurrent == true) {
+                Navigator.pop(dialogContext);
+              }
+            } catch (error) {
+              if (dialogContext.mounted &&
+                  ModalRoute.of(dialogContext)?.isCurrent == true) {
+                _error(dialogContext, error);
+              }
+            } finally {
+              busy = false;
+            }
+          },
+          child: Text(t('Import', 'افزودن')),
+        ),
       ],
     ),
   );
 }
 
-Future<void> showSubscriptionDialog(BuildContext context, PVController controller) async {
-  var value = '';
+Future<void> showSubscriptionDialog(
+  BuildContext context,
+  PVController controller, {
+  String initialUrl = '',
+}) async {
+  String t(String en, String fa) => labelFor(context, en, fa);
+  var value = initialUrl;
   var busy = false;
   await showDialog<void>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Subscription URL'),
-      content: SizedBox(width: 560, child: TextField(onChanged: (text) => value = text, keyboardType: TextInputType.url, autocorrect: false, enableSuggestions: false, enableIMEPersonalizedLearning: false, decoration: const InputDecoration(prefixIcon: Icon(Icons.link), hintText: 'https://...'))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-        FilledButton(onPressed: () async {
-          if (busy) return;
-          busy = true;
-          try {
-            final uri = Uri.tryParse(value.trim());
-            if (uri == null) throw const FormatException('Invalid URL.');
-            final body = await fetchSubscription(uri);
-            final incoming = PVController.detector.detectMany(body, sourceType: 'subscription-import');
-            final counts = <String, int>{};
-            var unavailable = 0;
-            for (final item in incoming) {
-              counts.update(item.protocol, (n) => n + 1, ifAbsent: () => 1);
-              if (controller.hasEngine(item.toProfile()) == false) unavailable++;
-            }
-            if (!dialogContext.mounted || ModalRoute.of(dialogContext)?.isCurrent != true) return;
-            final approved = await showDialog<bool>(
-              context: dialogContext,
-              builder: (preview) => AlertDialog(
-                title: Text('Import ${incoming.length} profiles?'),
-                content: SingleChildScrollView(child: Column(
-                  mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(uri.host, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    const Divider(),
-                    for (final entry in counts.entries) Text('${entry.key}  ×  ${entry.value}'),
-                    if (unavailable > 0) Text('$unavailable import only on this device.'),
-                    const SizedBox(height: 12),
-                    const Text('Your existing connections will be kept. No tunnel starts automatically.'),
-                  ],
-                )),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(preview, false), child: const Text('Cancel')),
-                  FilledButton(onPressed: () => Navigator.pop(preview, true), child: const Text('Save profiles')),
-                ],
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, update) => AlertDialog(
+        scrollable: true,
+        title: Text(t('Subscription link', 'لینک اشتراک')),
+        content: SizedBox(
+          width: 500,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                t(
+                  'Enter the HTTPS link from your provider. You can review the servers before saving.',
+                  'لینک اشتراک را وارد کنید. پیش از ذخیره می‌توانید سرورها را ببینید.',
+                ),
               ),
-            );
-            if (approved != true || !dialogContext.mounted || ModalRoute.of(dialogContext)?.isCurrent != true) return;
-            await controller.addRaw(body, source: 'subscription-import');
-            if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) Navigator.pop(dialogContext);
-          } catch (error) {
-            if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) _error(dialogContext, error);
-          } finally {
-            busy = false;
-          }
-        }, child: const Text('Download and import')),
-      ],
+              const SizedBox(height: 14),
+              TextFormField(
+                textDirection: TextDirection.ltr,
+                initialValue: initialUrl,
+                readOnly: busy,
+                onChanged: (text) => value = text,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.link),
+                  hintText: 'https://...',
+                ),
+              ),
+              if (busy) const LinearProgressIndicator(),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t('Cancel', 'انصراف')),
+          ),
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    if (busy) return;
+                    update(() => busy = true);
+                    try {
+                      final uri = Uri.tryParse(value.trim());
+                      if (uri == null) {
+                        throw const FormatException('Invalid URL.');
+                      }
+                      final body = await fetchSubscription(uri);
+                      final incoming = PVController.detector.detectMany(
+                        body,
+                        sourceType: 'subscription-import',
+                      );
+                      final counts = <String, int>{};
+                      var unavailable = 0;
+                      for (final item in incoming) {
+                        counts.update(
+                          item.protocol,
+                          (n) => n + 1,
+                          ifAbsent: () => 1,
+                        );
+                        if (controller.hasEngine(item.toProfile()) == false) {
+                          unavailable++;
+                        }
+                      }
+                      if (!dialogContext.mounted ||
+                          ModalRoute.of(dialogContext)?.isCurrent != true) {
+                        return;
+                      }
+                      final approved = await showDialog<bool>(
+                        context: dialogContext,
+                        builder: (preview) => AlertDialog(
+                          scrollable: true,
+                          title: Text(
+                            t(
+                              'Import ${incoming.length} servers?',
+                              '${incoming.length} سرور اضافه شود؟',
+                            ),
+                          ),
+                          content: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  uri.host,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const Divider(),
+                                for (final entry in counts.entries)
+                                  Text('${entry.key}  ×  ${entry.value}'),
+                                if (unavailable > 0)
+                                  Text(
+                                    t(
+                                      '$unavailable can only be saved on this device.',
+                                      '$unavailable مورد روی این دستگاه فقط ذخیره می‌شود.',
+                                    ),
+                                  ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  t(
+                                    'Existing servers stay saved. The VPN will not start automatically.',
+                                    'سرورهای قبلی باقی می‌مانند. اتصال خودکار شروع نمی‌شود.',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(preview, false),
+                              child: Text(t('Cancel', 'انصراف')),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(preview, true),
+                              child: Text(t('Save servers', 'ذخیرهٔ سرورها')),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (approved != true ||
+                          !dialogContext.mounted ||
+                          ModalRoute.of(dialogContext)?.isCurrent != true) {
+                        return;
+                      }
+                      await controller.addRaw(
+                        body,
+                        source: 'subscription-import',
+                      );
+                      if (dialogContext.mounted &&
+                          ModalRoute.of(dialogContext)?.isCurrent == true) {
+                        Navigator.pop(dialogContext);
+                      }
+                    } catch (error) {
+                      if (dialogContext.mounted &&
+                          ModalRoute.of(dialogContext)?.isCurrent == true) {
+                        _error(dialogContext, error);
+                      }
+                    } finally {
+                      if (dialogContext.mounted) update(() => busy = false);
+                    }
+                  },
+            child: Text(t('Preview', 'مشاهدهٔ سرورها')),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -187,9 +410,23 @@ void _error(BuildContext context, Object error) {
   showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Import failed'),
-      content: Text(safeVpnError(error)),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
+      scrollable: true,
+      title: Text(labelFor(context, 'Could not add server', 'سرور اضافه نشد')),
+      content: Text(
+        labelFor(
+          context,
+          safeVpnError(error),
+          error is FormatException
+              ? 'لینک یا فایل کامل نیست. آن را دوباره از سرویس‌دهنده بگیرید.'
+              : 'لینک معتبر HTTPS، دسترسی به اینترنت و تنظیمات دستگاه را بررسی کنید.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(labelFor(context, 'OK', 'متوجه شدم')),
+        ),
+      ],
     ),
   );
 }

@@ -1,10 +1,14 @@
 # PVNetwork Project State
 
-PVNetwork version: `0.3.0-dev`
+PVNetwork version: `0.4.0-dev`
 Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
 Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
+
+The 0.4.0+31 redesign combines account and plan controls in one tab. The main action changes with the actual controller state. On large-text or short layouts the illustration yields to the action. The 13 additional accessibility and navigation tests use a stub tunnel, five window sizes, two directions, large text, tap-target, contrast and labeling checks. See [design sources](UI_DESIGN.md). Check the PR run for each revision before distributing its files.
+
+The previous run [52872401352](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52872401352) passed all seven jobs at b7e00e4. The entries below describe prior builds.
 
 After the dialog fix, Dart analysis reported no issues and each of three consecutive Flutter runs passed all 102 tests. The earlier Windows job 163676665184 launched the app successfully twice on 2ba3950. Recheck the latest workflow for the final artifacts.
 

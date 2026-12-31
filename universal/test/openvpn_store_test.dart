@@ -76,10 +76,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(home:Directionality(textDirection:TextDirection.rtl,
       child: AppShell(controller:c,store:shop))));
     await tester.pumpAndSettle();
-    expect(find.text('انتخاب اتصال'),findsOneWidget);
-    await tester.tap(find.text('اتصال‌ها')); await tester.pumpAndSettle();
-    expect(find.text('هنوز اتصالی اضافه نکرده‌اید'),findsOneWidget);
-    await tester.tap(find.text('فروشگاه')); await tester.pumpAndSettle();
+    expect(find.text('افزودن سرور'),findsOneWidget);
+    await tester.tap(find.text('سرورها')); await tester.pumpAndSettle();
+    expect(find.text('هنوز سروری ندارید'),findsOneWidget);
+    await tester.tap(find.text('اشتراک')); await tester.pumpAndSettle();
     expect(find.textContaining('فروش در این نسخه'), findsOneWidget);
     await tester.tap(find.text('تنظیمات')); await tester.pumpAndSettle();
     expect(find.text('بررسی موتورهای اتصال'),findsOneWidget);
@@ -258,8 +258,8 @@ void main() {
       await tester.tap(find.textContaining('Agree and continue'));
       await tester.pumpAndSettle();
       expect(accepted, 1);
-      expect(find.text('Select connection'), findsOneWidget);
-      await tester.tap(find.text('Store'));
+      expect(find.text('Add a server'), findsOneWidget);
+      await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Purchases are disabled'), findsOneWidget);
       expect(find.text('Sign in to PVNetwork'), findsNothing);

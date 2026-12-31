@@ -11,26 +11,63 @@ class SettingsPage extends StatelessWidget {
     String t(String en, String fa) => labelFor(context, en, fa);
     Future<void> save({String? language, String? theme, bool? probes}) async {
       try {
-        await controller.updatePreferences(language: language, theme: theme, probes: probes);
+        await controller.updatePreferences(
+          language: language,
+          theme: theme,
+          probes: probes,
+        );
       } catch (_) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t('Could not save this setting.', 'ذخیرهٔ تنظیمات انجام نشد.'))),
+            SnackBar(
+              content: Text(
+                t('Could not save this setting.', 'ذخیرهٔ تنظیمات انجام نشد.'),
+              ),
+            ),
           );
         }
       }
     }
 
-    Widget choice(String value, Map<String, String> labels, void Function(String?) changed) =>
-        DropdownButton<String>(
-          value: value,
-          underline: const SizedBox.shrink(),
-          items: [
-            for (final option in labels.entries)
-              DropdownMenuItem(value: option.key, child: Text(option.value)),
-          ],
-          onChanged: changed,
+    Widget choice(
+      IconData icon,
+      String name,
+      String value,
+      Map<String, String> labels,
+      void Function(String) changed,
+    ) => ListTile(
+      leading: Icon(icon),
+      title: Text(name),
+      subtitle: Text(labels[value] ?? ''),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () async {
+        final picked = await showModalBottomSheet<String>(
+          context: context,
+          showDragHandle: true,
+          useSafeArea: true,
+          builder: (ctx) => SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(name, style: Theme.of(ctx).textTheme.titleLarge),
+                  for (final entry in labels.entries)
+                    ListTile(
+                      title: Text(entry.value),
+                      selected: entry.key == value,
+                      trailing: entry.key == value
+                          ? const Icon(Icons.check_rounded)
+                          : null,
+                      onTap: () => Navigator.pop(ctx, entry.key),
+                    ),
+                ],
+              ),
+            ),
+          ),
         );
+        if (picked != null && context.mounted) changed(picked);
+      },
+    );
     return ValueListenableBuilder(
       valueListenable: controller.preferences,
       builder: (context, prefs, _) => PageFrame(
@@ -40,30 +77,34 @@ class SettingsPage extends StatelessWidget {
             Card(
               child: Column(
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.language),
-                    title: Text(t('Navigation language', 'زبان منوها')),
-                    trailing: choice(prefs.language, {
+                  choice(
+                    Icons.language,
+                    t('Language', 'زبان برنامه'),
+                    prefs.language,
+                    {
                       'system': t('System', 'سیستم'),
                       'en': 'English',
                       'fa': 'فارسی',
-                    }, (v) => save(language: v)),
+                    },
+                    (v) => save(language: v),
                   ),
                   const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.contrast),
-                    title: Text(t('Theme', 'ظاهر')),
-                    trailing: choice(prefs.theme, {
+                  choice(
+                    Icons.contrast,
+                    t('Appearance', 'ظاهر برنامه'),
+                    prefs.theme,
+                    {
                       'system': t('System', 'سیستم'),
                       'dark': t('Dark', 'تیره'),
                       'light': t('Light', 'روشن'),
-                    }, (v) => save(theme: v)),
+                    },
+                    (v) => save(theme: v),
                   ),
                   const Divider(height: 1),
                   SwitchListTile(
                     value: prefs.probes,
                     onChanged: (v) => save(probes: v),
-                    title: Text(t('Measure Xray latency', 'اندازه‌گیری تأخیر Xray')),
+                    title: Text(t('Check response time', 'بررسی زمان پاسخ')),
                     subtitle: Text(
                       t(
                         'While connected, make an HTTPS request to Google through the tunnel at most once every 30 seconds.',
@@ -105,14 +146,19 @@ class SettingsPage extends StatelessWidget {
                                     subtitle: Text(
                                       controller.protocolsFor(engine.id).isEmpty
                                           ? t('Unavailable', 'غیرفعال')
-                                          : controller.protocolsFor(engine.id).join(' · '),
+                                          : controller
+                                                .protocolsFor(engine.id)
+                                                .join(' · '),
                                     ),
                                   ),
                               ],
                             ),
                           ),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('Close', 'بستن'))),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: Text(t('Close', 'بستن')),
+                            ),
                           ],
                         ),
                       );
@@ -122,11 +168,16 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.info_outline),
                     title: Text(t('About and licenses', 'درباره و مجوزها')),
-                    subtitle: const Text('PVNetwork 0.3.0 • Development'),
+                    subtitle: Text(
+                      t(
+                        'PVNetwork 0.4.0 • Testing',
+                        'پی‌وی‌نتورک ۰٫۴٫۰ • آزمایشی',
+                      ),
+                    ),
                     onTap: () => showLicensePage(
                       context: context,
                       applicationName: 'PVNetwork',
-                      applicationVersion: '0.3.0 (30)',
+                      applicationVersion: '0.4.0 (31)',
                     ),
                   ),
                 ],

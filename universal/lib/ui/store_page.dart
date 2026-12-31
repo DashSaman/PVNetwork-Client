@@ -23,7 +23,7 @@ class _StorePageState extends State<StorePage> {
     final s = widget.store;
     String t(String en, String fa) => labelFor(context, en, fa);
     return PageFrame(
-      title: 'PVNetwork',
+      title: t('My plan', 'اشتراک من'),
       child: ListenableBuilder(
         listenable: s,
         builder: (_, _) => Column(
@@ -34,10 +34,12 @@ class _StorePageState extends State<StorePage> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    const BrandMark(size: 86),
+                    const BrandMark(size: 52),
                     const SizedBox(height: 16),
                     Text(
-                      t('PVNetwork plans', 'سرویس‌های پی‌وی‌نتورک'),
+                      s.available
+                          ? t('PVNetwork plans', 'سرویس‌های پی‌وی‌نتورک')
+                          : t('Have a subscription?', 'اشتراک دارید؟'),
                       style: Theme.of(context).textTheme.headlineSmall,
                       textAlign: TextAlign.center,
                     ),
@@ -49,8 +51,8 @@ class _StorePageState extends State<StorePage> {
                               'انتخاب سرویس و بازیابی خرید',
                             )
                           : t(
-                              'Purchases are disabled in this build. You can import an existing subscription.',
-                              'فروش در این نسخه فعال نیست. اگر اشتراک دارید، لینک آن را وارد کنید.',
+                              'Purchases are disabled in this build. Add the link from your provider without signing in.',
+                              'فروش در این نسخه فعال نیست. برای استفاده از لینک اشتراک خود به حساب کاربری نیاز ندارید.',
                             ),
                       textAlign: TextAlign.center,
                     ),
@@ -59,7 +61,10 @@ class _StorePageState extends State<StorePage> {
                       onPressed: () =>
                           showSubscriptionDialog(context, s.controller),
                       icon: const Icon(Icons.link),
-                      label: Text(t('Import subscription', 'ورود لینک اشتراک')),
+                      label: Text(
+                        t('Import subscription', 'افزودن لینک اشتراک'),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                     if (s.available)
                       TextButton.icon(
@@ -84,11 +89,30 @@ class _StorePageState extends State<StorePage> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            ListenableBuilder(
+              listenable: s.controller,
+              builder: (ctx, _) => Column(
+                children: [
+                  for (final p in s.controller.profiles.where(
+                    (p) => p.sourceType == 'pvnetwork',
+                  ))
+                    ListTile(
+                      leading: const Icon(Icons.verified_outlined),
+                      title: Text(p.name),
+                      subtitle: Text(p.protocol),
+                    ),
+                ],
+              ),
+            ),
             if (s.busy) const LinearProgressIndicator(),
             if (s.message != null)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(s.message!, textAlign: TextAlign.center),
+                child: Text(
+                  t(s.message!, _faMessage(s.message!)),
+                  textAlign: TextAlign.center,
+                ),
               ),
             for (final plan in s.products)
               Card(
@@ -139,12 +163,39 @@ class _StorePageState extends State<StorePage> {
     );
   }
 
+  String _faMessage(String message) => switch (message) {
+    'Sign-in failed. Check your code and try again.' =>
+      'ورود انجام نشد. کد ورود را بررسی کنید.',
+    'Signed out. Saved connections remain on this device.' =>
+      'از حساب خارج شدید. سرورها روی دستگاه باقی می‌مانند.',
+    'Could not clear the account from secure storage.' =>
+      'اطلاعات ورود از دستگاه پاک نشد. دوباره تلاش کنید.',
+    'Your service is ready in Connections.' =>
+      'سرویس شما در بخش «سرورها» آماده است.',
+    'No verified purchase could be restored for this plan.' =>
+      'خرید معتبری برای این سرویس پیدا نشد.',
+    'No plans available in this storefront.' =>
+      'در این فروشگاه سرویسی برای خرید وجود ندارد.',
+    'Billing unavailable.' => 'پرداخت در دسترس نیست.',
+    'Could not load plans. Please try again.' =>
+      'فهرست سرویس‌ها دریافت نشد. دوباره تلاش کنید.',
+    'Could not open checkout.' => 'صفحهٔ پرداخت باز نشد.',
+    'Restore requested. Purchases will appear after verification.' =>
+      'درخواست بازیابی ثبت شد. خریدها بعد از تأیید نمایش داده می‌شوند.',
+    'Awaiting store confirmation.' => 'در انتظار تأیید فروشگاه',
+    'Purchase cancelled or unsuccessful.' => 'خرید لغو شد یا انجام نشد.',
+    'Service activation pending. Use Restore purchases before buying again.' =>
+      'سرویس هنوز فعال نشده است. پیش از خرید دوباره، خرید قبلی را بازیابی کنید.',
+    _ =>
+      'درخواست انجام نشد. اگر پرداخت کرده‌اید، پیش از خرید دوباره از بازیابی خرید استفاده کنید.',
+  };
   Future<void> _link(BuildContext context) async {
     String t(String en, String fa) => labelFor(context, en, fa);
     String value = '';
     final code = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(t('PVNetwork sign-in', 'ورود به پی‌وی‌نتورک')),
         content: SingleChildScrollView(
           child: Column(
