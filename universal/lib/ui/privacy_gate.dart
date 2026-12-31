@@ -51,6 +51,9 @@ class _PrivacyGateState extends State<PrivacyGate> {
                       textDirection: TextDirection.rtl,
                     ),
                     const Divider(height: 28),
+                    const Text('در نسخه‌های دارای فروشگاه، کد خصوصی ورود فقط برای احراز هویت به پی‌وی‌نتورک ارسال می‌شود. خروج از حساب، کد ورود را از این دستگاه حذف می‌کند. اتصال‌های ذخیره‌شده را می‌توانید جداگانه حذف کنید.', textDirection: TextDirection.rtl),
+                    const SizedBox(height: 8),
+                    const Text('In store-enabled builds, your private sign-in code is sent to PVNetwork to authenticate your account. Signing out removes the code from this device. Saved connections can be removed separately.'),
                     const Text(
                       'VPN access and privacy',
                       style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),

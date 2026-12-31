@@ -79,6 +79,8 @@ void main() {
     expect(find.text('انتخاب اتصال'),findsOneWidget);
     await tester.tap(find.text('اتصال‌ها')); await tester.pumpAndSettle();
     expect(find.text('هنوز اتصالی اضافه نکرده‌اید'),findsOneWidget);
+    await tester.tap(find.text('فروشگاه')); await tester.pumpAndSettle();
+    expect(find.textContaining('فروش در این نسخه'), findsOneWidget);
     await tester.tap(find.text('تنظیمات')); await tester.pumpAndSettle();
     expect(find.text('بررسی موتورهای اتصال'),findsOneWidget);
     expect(tester.takeException(),isNull);
@@ -259,7 +261,8 @@ void main() {
       expect(find.text('Select connection'), findsOneWidget);
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('فروش در این نسخه'), findsOneWidget);
+      expect(find.textContaining('Purchases are disabled'), findsOneWidget);
+      expect(find.text('Sign in to PVNetwork'), findsNothing);
       expect(tester.takeException(), isNull);
       c.dispose();
       shop.dispose();

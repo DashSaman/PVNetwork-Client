@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import '../controller.dart';
 import '../core/security/safe_error.dart';
 import '../core/import/subscription.dart';
+import 'page_frame.dart';
 
 Future<void> showAddConnection(BuildContext context, PVController controller) async {
+  String t(String en, String fa) => labelFor(context, en, fa);
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -15,21 +17,21 @@ Future<void> showAddConnection(BuildContext context, PVController controller) as
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Add connection', style: Theme.of(sheetContext).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+          Text(t('Add connection','افزودن اتصال'), style: Theme.of(sheetContext).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
-          _Tile(Icons.content_paste, 'Paste from clipboard', 'VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC and more', () async {
+          _Tile(Icons.content_paste, t('Paste from clipboard','ورود از حافظهٔ موقت'), 'VLESS, VMess, Trojan, Shadowsocks, Hysteria2', () async {
             Navigator.pop(sheetContext);
             await importClipboard(context, controller);
           }),
-          _Tile(Icons.file_open, 'Import file', 'OpenVPN .ovpn, WireGuard .conf, JSON, YAML or text', () async {
+          _Tile(Icons.file_open, t('Import file','ورود از فایل'), t('OpenVPN .ovpn and WireGuard .conf. JSON and YAML are saved only.', 'فایل‌های OpenVPN و WireGuard. فایل‌های JSON و YAML فقط ذخیره می‌شوند.'), () async {
             Navigator.pop(sheetContext);
             await importFile(context, controller);
           }),
-          _Tile(Icons.link, 'Subscription URL', 'Add a remote profile or node-list URL', () {
+          _Tile(Icons.link, t('Subscription URL','لینک اشتراک'), t('Preview a server list before saving it', 'پیش‌نمایش فهرست سرورها پیش از ذخیره'), () {
             Navigator.pop(sheetContext);
             showSubscriptionDialog(context, controller);
           }),
-          _Tile(Icons.edit_note, 'Manual configuration', 'Paste or type a complete configuration', () {
+          _Tile(Icons.edit_note, t('Manual configuration','ورود دستی'), t('Paste or type a complete configuration','متن کامل تنظیمات اتصال را وارد کنید'), () {
             Navigator.pop(sheetContext);
             showManualDialog(context, controller);
           }),
@@ -100,7 +102,7 @@ Future<void> showManualDialog(BuildContext context, PVController controller) asy
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Manual configuration'),
-      content: SingleChildScrollView(child: SizedBox(width: 640, child: TextField(controller: field, minLines: 5, maxLines: 12, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(hintText: 'Paste a profile or server links, one per line.\nWindows also supports sstp://host, ikev2://host or l2tp-ipsec://host.')))),
+      content: SingleChildScrollView(child: SizedBox(width: 640, child: TextField(controller: field, minLines: 5, maxLines: 12, autocorrect: false, enableSuggestions: false, enableIMEPersonalizedLearning: false, decoration: const InputDecoration(hintText: 'Paste one server per line.\nIKEv2 on Android 13+, Apple and Windows: ikev2://host\nWindows: sstp://host or l2tp-ipsec://host.')))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
         FilledButton(onPressed: () async {

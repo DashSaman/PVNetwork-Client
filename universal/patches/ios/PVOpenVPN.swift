@@ -8,6 +8,7 @@ import NetworkExtension
 /// Only the provider ID and display label are saved in Network Extension
 /// preferences. Pass profile data and credentials in transient start options.
 final class PVOpenVPN {
+    private let ike = PVIkev2()
     private let provider = (Bundle.main.bundleIdentifier ?? "") + ".OpenVPN"
     private var manager: NETunnelProviderManager?
     private var channel: FlutterMethodChannel?
@@ -19,6 +20,7 @@ final class PVOpenVPN {
         #else
         let messenger = registrar.messenger()
         #endif
+        ike.register(messenger)
         let control = FlutterMethodChannel(name: "com.pvnetwork.vpn/openvpn", binaryMessenger: messenger)
         channel = control
         control.setMethodCallHandler { [weak self] call, reply in

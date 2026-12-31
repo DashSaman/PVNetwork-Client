@@ -6,6 +6,10 @@ Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
 
+The first Apple packet-engine run [52868909892](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52868909892) on e8421ee passed all seven jobs. This predates the IKEv2 and store changes below. Check the latest PR run for their exact build evidence.
+
+The client uses system IKEv2/EAP where supported, in addition to the packet tunnel and OpenVPN. Enter a bare server hostname as `ikev2://vpn.example.org`. Android needs API 33 and IPsec tunnel support. Apple needs both Personal VPN and the existing Network Extension capability. Sales require an operator-controlled HTTPS origin and a private account code. Disabled by default. Local validation passed 99 Flutter tests on three runs, two native interoperability runs and a local HTTPS session and restore fixture. System provisioning, actual paid orders, store distribution and real traffic remain unverified.
+
 Run 50544169554 at 6cd254b passed all seven checks, including the emulator TCP response. The new Apple binding uses NEPacketTunnelFlow with the pinned core through a bounded gVisor channel. The Go packet-flow test passed repeated IPv4 and IPv6 UDP exchanges and three teardown cycles per run on Windows. The Flutter suite now exercises Apple availability, rejection, ownership and recovery. Confirm Xcode archive integrity, signed device paths, consent, real egress, DNS, IPv6 and purchases separately. The following entries are historical.
 
 [Run 50542247415](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50542247415) at 7b15e15 passed all seven jobs, including API 35 APK installation/launch and three native TUN cycles in the instrumentation build. The old parser failure reproduced with the unnamed input. The next test-only change uses a separate shell UID with an emulator-local TCP challenge and response. The listener binds to loopback. A single TEST-NET destination maps to this listener and other traffic is blocked. The new instrumentation package compiled locally. Only a passing emulator run proves the packet check. No real external VPN was contacted.

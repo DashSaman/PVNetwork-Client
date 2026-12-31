@@ -21,6 +21,7 @@ class _StorePageState extends State<StorePage> {
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
+    String t(String en, String fa) => labelFor(context, en, fa);
     return PageFrame(
       title: 'PVNetwork',
       child: ListenableBuilder(
@@ -36,24 +37,49 @@ class _StorePageState extends State<StorePage> {
                     const BrandMark(size: 86),
                     const SizedBox(height: 16),
                     Text(
-                      'سرویس‌های پی‌وی‌نتورک',
+                      t('PVNetwork plans', 'سرویس‌های پی‌وی‌نتورک'),
                       style: Theme.of(context).textTheme.headlineSmall,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
                     Text(
                       s.available
-                          ? 'انتخاب سرویس و بازیابی خرید'
-                          : 'فروش در این نسخه فعال نیست. اگر اشتراک دارید، لینک آن را وارد کنید.',
-                      textDirection: TextDirection.rtl,
+                          ? t(
+                              'Choose a plan or restore a purchase',
+                              'انتخاب سرویس و بازیابی خرید',
+                            )
+                          : t(
+                              'Purchases are disabled in this build. You can import an existing subscription.',
+                              'فروش در این نسخه فعال نیست. اگر اشتراک دارید، لینک آن را وارد کنید.',
+                            ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      onPressed: () => showSubscriptionDialog(context, s.controller),
+                      onPressed: () =>
+                          showSubscriptionDialog(context, s.controller),
                       icon: const Icon(Icons.link),
-                      label: const Text('ورود لینک اشتراک'),
+                      label: Text(t('Import subscription', 'ورود لینک اشتراک')),
                     ),
+                    if (s.available)
+                      TextButton.icon(
+                        onPressed: s.busy
+                            ? null
+                            : s.linked
+                            ? s.unlink
+                            : () => _link(context),
+                        icon: Icon(
+                          s.linked ? Icons.logout : Icons.lock_outline,
+                        ),
+                        label: Text(
+                          s.linked
+                              ? t('Sign out', 'خروج از حساب')
+                              : t(
+                                  'Sign in to PVNetwork',
+                                  'ورود به پی‌وی‌نتورک',
+                                ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -71,13 +97,16 @@ class _StorePageState extends State<StorePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(plan.title, style: Theme.of(context).textTheme.titleLarge),
+                      Text(
+                        plan.title,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                       const SizedBox(height: 8),
                       Text(plan.description),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: s.busy ? null : () => s.purchase(plan),
-                        child: Text('Buy • ${plan.price}'),
+                        child: Text("${t('Buy', 'خرید')} • ${plan.price}"),
                       ),
                     ],
                   ),
@@ -86,16 +115,73 @@ class _StorePageState extends State<StorePage> {
             for (final id in s.windowsIds)
               ListTile(
                 title: Text(id),
-                trailing: const Icon(Icons.open_in_new),
+                leading: const Icon(Icons.open_in_new),
+                trailing: IconButton(
+                  tooltip: t('Restore this plan', 'بازیابی این سرویس'),
+                  icon: const Icon(Icons.restore),
+                  onPressed: s.busy ? null : () => s.recoverWindows(id),
+                ),
                 onTap: () => s.openCheckout(id),
               ),
-            if (s.available && s.mobile)
-              TextButton(onPressed: s.busy ? null : s.restore, child: const Text('Restore purchases')),
-            if (s.available)
-              TextButton(onPressed: s.busy ? null : s.refresh, child: const Text('Refresh plans')),
+            if (s.available && s.linked && s.mobile)
+              TextButton(
+                onPressed: s.busy ? null : s.restore,
+                child: Text(t('Restore purchases', 'بازیابی خریدها')),
+              ),
+            if (s.available && s.linked)
+              TextButton(
+                onPressed: s.busy ? null : s.refresh,
+                child: Text(t('Refresh plans', 'به‌روزرسانی سرویس‌ها')),
+              ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _link(BuildContext context) async {
+    String t(String en, String fa) => labelFor(context, en, fa);
+    String value = '';
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('PVNetwork sign-in', 'ورود به پی‌وی‌نتورک')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                t(
+                  'Enter your private account code. It will be stored in secure device storage. Personal profiles work without an account.',
+                  'کد خصوصی حساب خود را وارد کنید. کد در حافظهٔ امن دستگاه ذخیره می‌شود. برای استفاده از کانفیگ شخصی به حساب نیاز ندارید.',
+                ),
+              ),
+              TextField(
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                textDirection: TextDirection.ltr,
+                onChanged: (v) => value = v,
+                decoration: InputDecoration(
+                  labelText: t('Account code', 'کد حساب'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t('Cancel', 'انصراف')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, value),
+            child: Text(t('Sign in', 'ورود')),
+          ),
+        ],
+      ),
+    );
+    if (mounted && code != null) await widget.store.link(code);
   }
 }

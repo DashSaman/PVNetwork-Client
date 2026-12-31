@@ -28,8 +28,10 @@ end
 %w[libPVPacket.a PVPacket.h].each do |name|
   abort "Missing packet engine #{name}, run build_packet.py first" unless File.size?(File.join(folder,name))
 end
-FileUtils.cp(File.join(src,'PVOpenVPN.swift'), File.join(root,'Runner'))
-app.add_file_references([project.main_group['Runner'].new_file('PVOpenVPN.swift')])
+%w[PVOpenVPN.swift PVIkev2.swift].each do |name|
+  FileUtils.cp(File.join(src,name), File.join(root,'Runner'))
+  app.add_file_references([project.main_group['Runner'].new_file(name)])
+end
 delegate = File.join(root,'Runner',mac ? 'MainFlutterWindow.swift' : 'AppDelegate.swift')
 swift = File.read(delegate)
 if mac
@@ -63,6 +65,7 @@ plist.write_to_path({
     path = File.join(root,file)
     permissions = File.exist?(path) ? plist.read_from_path(path) : {}
     permissions['com.apple.developer.networking.networkextension'] = ['packet-tunnel-provider']
+    permissions['com.apple.developer.networking.vpn.api'] = ['allow-vpn'] if target == app
     if mac
       permissions['com.apple.security.app-sandbox'] = true
       permissions['com.apple.security.network.client'] = true

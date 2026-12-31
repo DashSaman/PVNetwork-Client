@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'core/engine/openvpn_adapter.dart';
+import 'core/engine/ikev2_adapter.dart';
 import 'core/engine/windows_openvpn_adapter.dart';
 import 'core/engine/windows_ras_adapter.dart';
 import 'core/engine/windows_xray_binding.dart';
@@ -23,6 +24,10 @@ Future<void> main() async {
   );
   final nav = GlobalKey<NavigatorState>();
   if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+    c.registry.register(Ikev2Adapter(
+      c.repository,
+      (user, key) => promptCredentials(nav.currentState!.overlay!.context, user, key, ikev2: true),
+    ));
     c.registry.register(
       OpenVpnAdapter(
         c.repository,

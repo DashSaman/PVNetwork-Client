@@ -4,6 +4,10 @@ Last updated: 2026-12-31 (+03:30)
 
 ## Apple device acceptance
 
+IKEv2 uses an interactive username and password with system server trust. Verify provisioning, stop, profile deletion and crash recovery on Android 13+ and both Apple OS families. Confirm removal of the temporary Keychain credential. The Windows checkout requires a trusted payment provider on the server. An app session alone cannot prove payment.
+
+A local TLS integration test reproduced HTTP 413 when the client sent chunked receipt data to a WSGI server expecting a bounded Content-Length. The client now specifies the UTF-8 byte length and enforces a 192 KiB request limit. The same test returned 200 for both synthetic issuer flows and Windows restore, and 401 for three unauthorized requests.
+
 The shared extension now has a packet-flow backend. The test target replaces only the system TUN backend in an isolated copy of the exact dependency. It exercises real UDP datagrams through gVisor on loopback. Provisioning, device memory limits, DNS, external server interoperability, network changes and signed installation are separate checks. Android run 50544169554 passed the emulator TCP response on 6cd254b.
 
 ## API 35 emulator TUN startup

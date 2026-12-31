@@ -24,6 +24,10 @@ class EngineRegistry {
       return null;
     }
     final required = profile.engineRequirements['engine'];
+    if (profile.protocol == 'IKEV2' && profile.engineRequirements['protocols'] == 'ikev2' &&
+        _adapters.containsKey('system-ikev2')) {
+      return _adapters['system-ikev2'];
+    }
     if (profile.protocol == 'WireGuard' && required == 'wireguard' && profile.sourceType == 'file:conf') {
       return _adapters['xray-core'];
     }

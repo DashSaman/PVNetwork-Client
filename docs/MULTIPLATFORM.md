@@ -15,6 +15,8 @@ The client distinguishes import support from engine availability. A positive cap
 
 ## Supported inputs for testing
 
+- IKEv2 with a trusted server certificate and username/password EAP uses Android VpnManager on API 33+ with IPsec tunnels, or Apple Personal VPN with the allow-vpn entitlement. The app asks for credentials interactively. Confirm system configuration and credential cleanup after cancel, force quit and reconnect. Keep alternate networks and an isolated test account available.
+
 - Xray covers VLESS including REALITY, VMess, Trojan, Shadowsocks and constrained Hysteria2. Android rejects cleartext endpoints and disabled certificate verification. WireGuard support accepts self-contained single-peer full-tunnel configurations with an IPv4 default route and optional IPv6. No hooks or external programs are executed.
 - Use an inline CA, explicit server certificate checks and either an inline certificate/key or interactive credentials for OpenVPN. OpenVPN imports use an allowlist. Check compression and cryptographic policy with the operator before deploying.
 - Windows packages the x64 OpenVPN 2.6.20 executable and libraries in a private subdirectory with Wintun. Its signed MSI is hash-checked and extracted without installation. Encrypted private keys are refused in this path. The offline test runs the packaged executable through the helper and requests its cipher list. It must exit without forwarding native output. Check driver access, socket routing, stop on parent exit and cleanup on a disposable machine before distribution.
@@ -34,6 +36,8 @@ The separate Windows test uses `PV_WIN_BIN` pointing to the folder containing pv
 Before shipping, test consent and revocation, actual egress IP and DNS, dual-stack behavior, reconnection after network switching, startup cancellation, forced process termination, traffic accounting and cleanup with an authorized disposable endpoint. See the [Android device checklist](ANDROID_REAL_DEVICE_ACCEPTANCE_2026-10-27.md). Review the licenses and source obligations of OpenVPN, OpenVPNAdapter, Xray, Wintun and transitive dependencies before distributing a binary.
 
 ## Commercial contract
+
+The gateway may issue an opaque private account code in the format `pv1_` plus 43 URL-safe base64 characters. This is a sign-in credential, never an entitlement. The app checks it using the Authorization Bearer header on `GET /v1/account`, expects authenticated=true and scopes storage to the exact HTTPS origin. It sends this header on receipt verification and on `POST /v1/purchases/windows/restore` with a productId. The server must determine ownership, storefront and purchase status from trusted records. Return the matching productId, active=true, verified=true, a single profile and future expiresAt in Unix seconds. The browser checkout receives only the product ID and needs independent authentication. Sign-out deletes the local account code while saved connections remain individually removable.
 
 Set `PV_STORE_ORIGIN` with a build-time Dart define only for an operator-controlled HTTPS origin. Unconfigured builds keep sales off. These routes describe the required server, which is not included in this client.
 

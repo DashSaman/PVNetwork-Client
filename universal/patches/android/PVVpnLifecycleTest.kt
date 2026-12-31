@@ -94,6 +94,11 @@ class PVVpnLifecycleTest {
 
     @Test
     fun actualNativeTunCanStartStopAndRestartWithoutStaleState() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val profile = PVIkev2.profile("vpn.example.invalid", "test@example.invalid", "synthetic")
+            assertTrue(profile.serverAddr == "vpn.example.invalid" && !profile.isBypassable && profile.maxMtu == 1400)
+            android.util.Log.i("PVNetworkTest", "Built system IKEv2 profile without provisioning")
+        }
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { listener ->
             exerciseTunnel(listener)
         }
@@ -139,7 +144,7 @@ class PVVpnLifecycleTest {
                     "cycle $cycle: native TUN did not start within 12 seconds",
                     waitFor(12_000L) { PvxrayBridge.isRunning() },
                 )
-                if (cycle == 3) provePacketFlow(listener)
+                provePacketFlow(listener)
             } finally {
                 val stop = Intent(app, PVVpnService::class.java)
                     .setAction(PVVpnService.ACTION_STOP)

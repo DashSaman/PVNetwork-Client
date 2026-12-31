@@ -162,7 +162,9 @@ class PVProfile {
 
   static List<PVProfile> decodeList(String raw) {
     final decoded = jsonDecode(raw);
-    if (decoded is! List) return <PVProfile>[];
+    if (decoded is! List || decoded.any((item) => item is! Map)) {
+      throw const FormatException('Invalid saved profile list.');
+    }
     return decoded
         .whereType<Map>()
         .map((Map item) => PVProfile.fromJson(Map<String, dynamic>.from(item)))

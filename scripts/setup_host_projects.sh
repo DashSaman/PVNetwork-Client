@@ -33,7 +33,7 @@ rm -f "$TARGET_DIR/test/widget_test.dart"
 if [[ -d "$PATCHES" ]]; then
   echo "[pv] Applying Android patches"
   mkdir -p "$KT_DIR"
-  cp "$PATCHES/MainActivity.kt" "$PATCHES/PvxrayBridge.kt" "$PATCHES/PvxrayPlugin.kt" "$PATCHES/PVVpnService.kt" "$KT_DIR/"
+  cp "$PATCHES/MainActivity.kt" "$PATCHES/PvxrayBridge.kt" "$PATCHES/PvxrayPlugin.kt" "$PATCHES/PVVpnService.kt" "$PATCHES/PVIkev2.kt" "$KT_DIR/"
   # The test class belongs ONLY in Android's androidTest source set; release
   # APKs never contain or expose an instrumentation entry point.
   ANDROID_TEST_DIR="$TARGET_DIR/android/app/src/androidTest/kotlin/com/pvnetwork/vpn"

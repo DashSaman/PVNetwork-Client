@@ -6,6 +6,7 @@ Future<Credentials?> promptCredentials(
   bool user,
   bool key, {
   bool ipsec = false,
+  bool ikev2 = false,
 }) async {
   final fields = List.generate(3, (_) => TextEditingController());
   try {
@@ -20,13 +21,14 @@ Future<Credentials?> promptCredentials(
     return await showDialog<Credentials>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(ipsec ? 'L2TP / IPsec' : 'OpenVPN'),
+        title: Text(ikev2 ? 'IKEv2 / EAP' : ipsec ? 'L2TP / IPsec' : 'OpenVPN'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (user) entry(0, 'Username'),
               if (user) entry(1, 'Password'),
+              if (ikev2) const Text('The system stores VPN credentials for this connection. Use a server with a trusted certificate.'),
               if (key) entry(2, ipsec ? 'IPsec pre-shared key' : 'Private key password'),
             ],
           ),

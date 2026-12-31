@@ -1,7 +1,7 @@
 """Compile the Apple packet backend from an isolated checkout of pinned dependencies."""
 import argparse
 from pathlib import Path
-import os, platform, shutil, subprocess, tempfile
+import os, platform, shutil, socket, subprocess, tempfile, threading
 
 source = Path(__file__).resolve().parents[1] / "core/xray-mobile"
 parser = argparse.ArgumentParser()
@@ -57,3 +57,24 @@ with tempfile.TemporaryDirectory(prefix="pvpacket-") as temp:
         run("xcrun","lipo","-create",*archives,"-output",str(out/"libPVPacket.a"))
         shutil.copyfile(root/"PVPacket-arm64.h",out/"PVPacket.h")
         run("xcrun","lipo","-info",str(out/"libPVPacket.a"))
+        if not ios:
+            smoke = root/"PacketSmoke"
+            run("xcrun", "swiftc", str(Path(__file__).with_name("PacketSmoke.swift").resolve()),
+                "-import-objc-header", str(out/"PVPacket.h"), str(out/"libPVPacket.a"),
+                "-framework", "Security", "-framework", "SystemConfiguration",
+                "-framework", "CoreFoundation", "-lresolv", "-o", str(smoke))
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as responder:
+                responder.bind(("127.0.0.1",0))
+                responder.settimeout(20)
+                def echo():
+                    for i in range(1,4):
+                        data, peer = responder.recvfrom(1024)
+                        if data != f"PV-apple-{i}".encode() or peer[0] != "127.0.0.1":
+                            return
+                        responder.sendto(b"reply-" + data,peer)
+                thread = threading.Thread(target=echo,daemon=True)
+                thread.start()
+                subprocess.run([str(smoke),str(responder.getsockname()[1])],timeout=30,check=True)
+                thread.join(2)
+                if thread.is_alive():
+                    raise RuntimeError("Missing Swift packet reply")

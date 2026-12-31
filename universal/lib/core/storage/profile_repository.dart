@@ -28,7 +28,7 @@ class ProfileRepository {
       decoded = PVProfile.decodeList(raw);
     } catch (_) {
       // Never overwrite a corrupted original during recovery.
-      return <PVProfile>[];
+      throw StateError('Saved connections could not be read. The original data was preserved.');
     }
     final migrated = await protectLegacyProfiles(decoded);
     if (List<int>.generate(decoded.length, (i) => i)
