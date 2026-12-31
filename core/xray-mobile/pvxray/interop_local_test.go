@@ -78,7 +78,7 @@ func TestPVEncryptedLoopback(t *testing.T) {
 	if os.Getenv("PV_REQUIRE_XRAY_FIXTURES") != "1" {
 		t.Skip("needs Dart synthetic fixtures")
 	}
-	for _, file := range []string{"vless-ws-tls", "vmess-ws-tls", "trojan-tls", "shadowsocks-aead", "hysteria2", "wireguard", "https-connect", "socks-tls"} {
+	for _, file := range []string{"vless-ws-tls", "vmess-ws-tls", "trojan-tls", "trojan-xhttp", "shadowsocks-aead", "hysteria2", "wireguard", "https-connect", "socks-tls"} {
 		t.Run(file, func(t *testing.T) { exerciseLocal(t, file) })
 	}
 }
@@ -87,7 +87,7 @@ func exerciseLocal(t *testing.T, file string) {
 	t.Helper()
 	dir := "config-fixtures"
 	udp := file == "hysteria2" || file == "wireguard"
-	if udp || file == "https-connect" || file == "socks-tls" {
+	if udp || file == "https-connect" || file == "socks-tls" || file == "trojan-xhttp" {
 		dir = "extra-fixtures"
 	}
 	raw, err := os.ReadFile(filepath.Join("..", dir, file+".json"))
@@ -117,6 +117,9 @@ func exerciseLocal(t *testing.T, file string) {
 		serverStream["tlsSettings"] = qaMap{"certificates": []any{identity}}
 		if ws, ok := stream["wsSettings"].(qaMap); ok {
 			serverStream["wsSettings"] = qaMap{"path": ws["path"]}
+		}
+		if file == "trojan-xhttp" {
+			serverStream["xhttpSettings"] = qaMap{"path": "/pvtest", "mode": "auto"}
 		}
 	}
 	var auth qaMap

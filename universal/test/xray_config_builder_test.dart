@@ -95,6 +95,18 @@ void main() {
     expect(out['streamSettings']['security'], 'tls');
   });
 
+  test('Trojan over XHTTP avoids a second multiplexing layer', () {
+    for (final type in ['xhttp', 'splithttp']) {
+      final p = profile('trojan://pw@t.example.com:443?type=$type&path=%2Fvpn');
+      for (final config in [builder.buildMap(p), builder.buildMap(p, android: true), builder.buildMap(p, apple: true)]) {
+        final out = config['outbounds'].first;
+        expect(out['mux'], isNull);
+        expect(out['streamSettings']['xhttpSettings']['path'], '/vpn');
+        expect(out['streamSettings']['security'], 'tls');
+      }
+    }
+  });
+
   test('Trojan with mux', () {
     final cfg = parse(profile('trojan://pw@t.example.com:443'));
     final out = cfg['outbounds'].first;

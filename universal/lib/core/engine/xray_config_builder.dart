@@ -180,12 +180,14 @@ class XrayConfigBuilder {
     if (u.host.isEmpty || !u.hasPort || password.isEmpty) throw const FormatException('Incomplete Trojan profile.');
     final security = (u.queryParameters['security'] ?? 'tls').toLowerCase();
     if (security == 'none') throw const FormatException('Trojan requires verified transport security.');
+    final stream = _stream(u, security);
     return {
       'tag': 'proxy',
       'protocol': 'trojan',
       'settings': {'address': u.host, 'port': u.port, 'password': password, 'level': 0},
-      'streamSettings': _stream(u, security),
-      'mux': {'enabled': true, 'concurrency': 8},
+      'streamSettings': stream,
+      // XHTTP handles its own multiplexing. The pinned peer rejects nested TCP mux.
+      if (!stream.containsKey('xhttpSettings')) 'mux': {'enabled': true, 'concurrency': 8},
     };
   }
 

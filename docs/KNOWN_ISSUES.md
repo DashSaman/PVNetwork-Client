@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Trojan XHTTP failed to transfer traffic
+
+Build 36 generated valid JSON but a local XHTTP peer rejected nested TCP mux with “unexpected network TCP”. The receiver observed zero requests twice. The same synthetic accounts and transport transferred a request and response twice after removing mux from XHTTP only. Build 37 covers both XHTTP spellings in Dart and runs the actual XHTTP exchange in the cross-platform loopback suite.
+
 ## iPhone Simulator extension link
 
 [Run 52956176731, job 163957610209](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52956176731/job/163957610209) at 66506852cb445ddaca708ed47838d03774935542 produced the unsigned device archive. The separate “Launch the iPhone simulator build twice” step failed before launch. Xcode reported all nine PV packet symbols undefined, including _PVStart and _PVStop. The simulator archive reported only arm64. The likely cause was a missing x86_64 slice for the generic simulator build. Build both simulator architectures with matching Clang targets and verify the slices and nine exports separately. Recheck the generic link and two launches on the next hosted run. Leave the physical iPhone archive arm64 only.

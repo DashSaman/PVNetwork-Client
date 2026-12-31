@@ -1,10 +1,12 @@
 # PVNetwork Project State
 
-PVNetwork version: `0.8.0-dev`
+PVNetwork version: `0.8.1-dev`
 Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
 Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
+
+Build 37 supersedes build 36. Repeated local traffic tests found Trojan over XHTTP rejected the additional TCP mux layer. The client now leaves XHTTP multiplexing to the transport. Dart construction checks cover desktop, Android and Apple and the ninth encrypted peer fixture checks request and response twice. Run 52958424237 at c67cf93 was an intermediate simulator build. Use the next revision for the combined verification.
 
 Run 52956176731 at 66506852 built the unsigned iPhone device app but failed linking its separate generic simulator extension in job 163957610209. The next run verifies both simulator slices and all nine packet exports before launching twice. See [known issues](KNOWN_ISSUES.md). Two launch checks each on Windows and macOS and two rounds of the eight encrypted loopbacks on Linux, Windows and macOS passed. These are independent of the signed device gates.
 

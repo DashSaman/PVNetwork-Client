@@ -6,6 +6,8 @@ import 'package:vpn/core/import/profile_detector.dart';
 void main(List<String> args) {
   final dir = Directory(args.single)..createSync(recursive: true);
   final profiles = {
+    'trojan-xhttp':
+        'trojan://synthetic@vpn.example.com:443?security=tls&type=xhttp&path=%2Fpvtest',
     'https-connect':
         'https-proxy://synthetic:local-test@vpn.example.com:8443#HTTPS',
     'socks-tls': 'socks5s://synthetic:local-test@vpn.example.com:1080#SOCKS',

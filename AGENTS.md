@@ -1,5 +1,10 @@
 # PVNetwork Agent Continuation Protocol
 
+### Build 37 · 2026-12-31
+
+- [x] A local Trojan XHTTP peer rejected nested TCP mux twice at build 36. Keep XHTTP multiplexing native and verify the real data path in both regression rounds. Raw Trojan retains its existing mux setting.
+- [ ] Check the new four-platform revision, including the iPhone simulator slices and launch checks. Keep version 36 results separate from 37.
+
 ### Build 36 · 2026-12-31
 
 - [x] Reproduce a provider-renamed OpenVPN file and verify the same bytes with four display names, without checking any customer data into Git. Keep configuration detection independent of suffix and preserve every route.
