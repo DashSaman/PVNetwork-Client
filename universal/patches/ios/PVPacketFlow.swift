@@ -25,16 +25,26 @@ final class PVPacketFlow {
             session = id
             pending = completion
             let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "198.18.0.1")
-            let v4 = NEIPv4Settings(addresses: ["198.18.0.2"], subnetMasks: ["255.255.255.252"])
+            let ppp = (id >> 63) != 0
+            func dotted(_ address: UInt32) -> String {
+                [24, 16, 8, 0].map { String((address >> $0) & 255) }.joined(separator: ".")
+            }
+            let assigned = PVAddress(id, 0)
+            let resolver = PVAddress(id, 1)
+            if ppp && (assigned == 0 || resolver == 0) { close(); return }
+            let v4 = NEIPv4Settings(addresses: [ppp ? dotted(assigned) : "198.18.0.2"],
+                                    subnetMasks: [ppp ? "255.255.255.255" : "255.255.255.252"])
             v4.includedRoutes = [NEIPv4Route.default()]
             settings.ipv4Settings = v4
             let v6 = NEIPv6Settings(addresses: ["fd42:7076:6e65::2"], networkPrefixLengths: [126])
             v6.includedRoutes = [NEIPv6Route.default()]
             settings.ipv6Settings = v6
-            let dns = NEDNSSettings(servers: ["198.18.0.1"])
+            // PPP uses its negotiated resolver. The default v6 route is
+            // retained to keep unsupported IPv6 off the underlying network.
+            let dns = NEDNSSettings(servers: [ppp ? dotted(resolver) : "198.18.0.1"])
             dns.matchDomains = [""]
             settings.dnsSettings = dns
-            settings.mtu = 1500
+            settings.mtu = NSNumber(value: ppp ? 1400 : 1500)
             provider.setTunnelNetworkSettings(settings) { [weak self] error in
                 guard let flow = self else { return }
                 flow.worker.async {

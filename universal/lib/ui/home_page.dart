@@ -23,7 +23,7 @@ class Valley extends StatelessWidget {
               alignment: const Alignment(0, -.17),
               filterQuality: FilterQuality.medium,
               color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0x72082950)
+                  ? const Color(0x8c181511)
                   : null,
               colorBlendMode: BlendMode.srcATop,
             ),
@@ -77,8 +77,8 @@ class HomePage extends StatelessWidget {
       final theme = Theme.of(context);
       final dark = theme.brightness == Brightness.dark;
       final colors = theme.colorScheme;
-      final sky = Color(dark ? 0xff122e51 : 0xffd0eaff);
-      final startSky = Color(dark ? 0xff0a1a31 : 0xfff4faff);
+      final sky = Color(dark ? 0xff30281e : 0xfffff2d7);
+      final startSky = Color(dark ? 0xff121215 : 0xfffffaf1);
       final accent = Color(dark ? 0xff72e8c2 : 0xff00684f);
       String t(String en, String fa) => labelFor(context, en, fa);
       final status = switch (state) {
@@ -269,9 +269,12 @@ class HomePage extends StatelessWidget {
             onPressed: stopping ? null : toggle,
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(66),
+              foregroundColor: connected
+                  ? (dark ? const Color(0xff112921) : Colors.white)
+                  : const Color(0xff211b10),
               backgroundColor: connected
                   ? (dark ? const Color(0xff81e6c6) : const Color(0xff006a54))
-                  : null,
+                  : const Color(0xfff0b840),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(21),
               ),

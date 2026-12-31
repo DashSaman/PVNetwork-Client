@@ -30,7 +30,9 @@ class _AppShellState extends State<AppShell> {
       (t('Home', 'خانه'), Icons.home_outlined, Icons.home_rounded),
       (t('Servers', 'سرورها'), Icons.dns_outlined, Icons.dns_rounded),
       (
-        t('Plans', 'اشتراک'),
+        widget.store.available || widget.store.telegram != null
+            ? t('Buy', 'خرید')
+            : t('Plans', 'اشتراک'),
         Icons.local_activity_outlined,
         Icons.local_activity_rounded,
       ),
@@ -62,7 +64,11 @@ class _AppShellState extends State<AppShell> {
       final selected = i == index;
       final item = items[i];
       final color = selected ? s.primary : s.onSurfaceVariant;
-      final icon = Icon(selected ? item.$3 : item.$2, size: 27, color: color);
+      final icon = Icon(
+        selected ? item.$3 : item.$2,
+        size: 27,
+        color: selected && !wide && !pairs ? s.onPrimary : color,
+      );
       final text = Text(
         item.$1,
         style: TextStyle(
@@ -117,7 +123,7 @@ class _AppShellState extends State<AppShell> {
                             height: 34,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: selected ? s.primaryContainer : null,
+                              color: selected ? s.primary : null,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: icon,

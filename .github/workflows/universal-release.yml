@@ -64,7 +64,7 @@ jobs:
           java-version: '17'
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.0'
+          go-version: '1.27.2'
           cache: false
       - uses: subosito/flutter-action@v2
         with:
@@ -80,6 +80,7 @@ jobs:
       - name: Build and test checkout-matched pvxray AAR
         working-directory: core/xray-mobile
         run: |
+          python3 ../../scripts/stage_ppp.py "$RUNNER_TEMP/veepin"
           go get -tool golang.org/x/mobile/cmd/gobind@v0.0.0-20260709172247-6129f5bee9d5
           go mod tidy
           go test ./...
@@ -112,6 +113,8 @@ jobs:
           sed -i 's/android:label="vpn"/android:label="PVNetwork"/' buildhost/android/app/src/main/AndroidManifest.xml
       - name: Validate and build APK
         working-directory: buildhost
+        env:
+          PV_SALES: ${{ vars.PV_TELEGRAM_SALES }}
         run: |
           flutter pub get
           flutter analyze
@@ -120,7 +123,7 @@ jobs:
           # that the exact pinned native Xray core cannot parse.
           dart run tool/export_xray_fixtures.dart ../core/xray-mobile/config-fixtures
           (cd ../core/xray-mobile && PV_REQUIRE_XRAY_FIXTURES=1 go test ./pvxray -run 'Test(PVNetworkGeneratedConfigsAgainstPinnedCore|DartGeneratedVlessHasRealLocalHandshakeAndDataPath)' -v)
-          flutter build apk --release
+          flutter build apk --release --dart-define=PV_DIRECT_DISTRIBUTION=true --dart-define=PV_TELEGRAM_SALES="$PV_SALES"
           unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E 'lib/arm64-v8a/libgojni[.]so'
       - name: Build test-only native Android instrumentation artifacts
         working-directory: buildhost/android
@@ -226,6 +229,8 @@ jobs:
           Set-Content buildhost\windows\runner\main.cpp $main
       - name: Validate and build Windows
         shell: pwsh
+        env:
+          PV_SALES: ${{ vars.PV_TELEGRAM_SALES }}
         working-directory: buildhost
         run: |
           flutter pub get
@@ -240,7 +245,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           flutter test tool/package_icons_test.dart
           if ($LASTEXITCODE) { exit 1 }
-          flutter build windows --release
+          flutter build windows --release --dart-define=PV_DIRECT_DISTRIBUTION=true "--dart-define=PV_TELEGRAM_SALES=$env:PV_SALES"
       - name: Package Windows
         shell: pwsh
         run: |
@@ -315,7 +320,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.0'
+          go-version: '1.27.2'
           cache: false
       - uses: subosito/flutter-action@v2
         with:
@@ -342,7 +347,9 @@ jobs:
           flutter analyze
           flutter test
           flutter test tool/package_icons_test.dart
-          flutter build macos --release
+          flutter build macos --release --dart-define=PV_DIRECT_DISTRIBUTION=true --dart-define=PV_TELEGRAM_SALES="$PV_SALES"
+        env:
+          PV_SALES: ${{ vars.PV_TELEGRAM_SALES }}
       - name: Package macOS
         run: |
           mkdir -p dist
@@ -363,7 +370,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.0'
+          go-version: '1.27.2'
           cache: false
       - uses: subosito/flutter-action@v2
         with:

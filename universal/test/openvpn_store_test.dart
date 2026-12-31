@@ -80,7 +80,7 @@ void main() {
     await tester.tap(find.text('سرورها')); await tester.pumpAndSettle();
     expect(find.text('هنوز سروری ندارید'),findsOneWidget);
     await tester.tap(find.text('اشتراک')); await tester.pumpAndSettle();
-    expect(find.textContaining('فروش در این نسخه'), findsOneWidget);
+    expect(find.textContaining('خرید اشتراک جدید فعلاً فعال نیست'), findsOneWidget);
     await tester.tap(find.text('تنظیمات')); await tester.pumpAndSettle();
     expect(find.text('بررسی موتورهای اتصال'),findsOneWidget);
     expect(tester.takeException(),isNull);
@@ -261,8 +261,8 @@ void main() {
       expect(find.text('Add a server'), findsOneWidget);
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Purchases are disabled'), findsOneWidget);
-      expect(find.text('Sign in to PVNetwork'), findsNothing);
+      expect(find.textContaining('New plans are currently unavailable'), findsOneWidget);
+      expect(find.text('Sign in to buy'), findsNothing);
       expect(tester.takeException(), isNull);
       c.dispose();
       shop.dispose();

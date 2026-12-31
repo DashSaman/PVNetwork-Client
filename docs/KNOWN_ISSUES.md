@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## 0.4.0 Android emulator restart
+
+Run 52877205251, SHA 9a85fd6b771004d498d800dcb5e0f7aa48303cc7, job 163702140337, step Install and smoke-test actual Android APK. The application launched and the first probe passed. The next probe hit SocketTimeoutException at ServerSocket.accept in PVVpnLifecycleTest.kt:76. macOS was cancelled before it ran. The suspected timing window is between core state changes, interface teardown and Android routing. The old service could also invoke a second global stop on destruction. The new implementation isolates native ownership per service, waits for descriptor release, allows routing to settle and records each probe. Check the subsequent workflow for three replies, repeat on hardware and retain this as a possible intermittent issue until reproduced under load.
+
+The laptop reserves UDP 4500. Only synthetic tests use a second ephemeral loopback port, with the production L2TP/IPsec client retaining ports 500 and 4500. The first isolated Go staging test also lacked its generated fixtures. Copying the eight synthetic configs into the disposable module restored both passes.
+
 ## Large text and small screens
 
 At 320 × 640 and 175% text, the original illustrated layout pushed the action below the fold. A compact text-first variant removes the landscape, keeps server selection and uses paired navigation rows. The English unsupported-server path also needed a compact label at 200%. Both directions now have a hit-test check at 200%. The simulated adapter's broadcast stream teardown requires a separate event-loop turn in widget tests. Check VoiceOver, TalkBack and larger system display settings on hardware.

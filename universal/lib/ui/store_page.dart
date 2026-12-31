@@ -23,7 +23,9 @@ class _StorePageState extends State<StorePage> {
     final s = widget.store;
     String t(String en, String fa) => labelFor(context, en, fa);
     return PageFrame(
-      title: t('My plan', 'اشتراک من'),
+      title: s.available || s.telegram != null
+          ? t('Buy a plan', 'خرید اشتراک')
+          : t('My plan', 'اشتراک من'),
       child: ListenableBuilder(
         listenable: s,
         builder: (_, _) => Column(
@@ -37,7 +39,7 @@ class _StorePageState extends State<StorePage> {
                     const BrandMark(size: 52),
                     const SizedBox(height: 16),
                     Text(
-                      s.available
+                      s.available || s.telegram != null
                           ? t('PVNetwork plans', 'سرویس‌های پی‌وی‌نتورک')
                           : t('Have a subscription?', 'اشتراک دارید؟'),
                       style: Theme.of(context).textTheme.headlineSmall,
@@ -46,17 +48,71 @@ class _StorePageState extends State<StorePage> {
                     const SizedBox(height: 12),
                     Text(
                       s.available
+                          ? s.linked
+                                ? t(
+                                    'Choose a plan or restore a purchase.',
+                                    'یک سرویس انتخاب کنید یا خرید قبلی را بازیابی کنید.',
+                                  )
+                                : t(
+                                    'Sign in to see prices and buy a plan.',
+                                    'برای دیدن قیمت‌ها و خرید اشتراک وارد شوید.',
+                                  )
+                          : s.telegram != null
                           ? t(
-                              'Choose a plan or restore a purchase',
-                              'انتخاب سرویس و بازیابی خرید',
+                              'Order on Telegram, then add your subscription link here.',
+                              'در تلگرام سفارش بدهید و لینک اشتراکتان را اینجا وارد کنید.',
                             )
                           : t(
-                              'Purchases are disabled in this build. Add the link from your provider without signing in.',
-                              'فروش در این نسخه فعال نیست. برای استفاده از لینک اشتراک خود به حساب کاربری نیاز ندارید.',
+                              'Add your subscription link below. New plans are currently unavailable.',
+                              'لینک اشتراک خود را اینجا وارد کنید. خرید اشتراک جدید فعلاً فعال نیست.',
                             ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
+                    if (s.available && !s.linked) ...[
+                      FilledButton.icon(
+                        onPressed: s.busy ? null : () => _link(context),
+                        icon: const Icon(Icons.shopping_bag_outlined),
+                        label: Text(
+                          t('Sign in to buy', 'ورود و خرید اشتراک'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (s.telegram case final sales?) ...[
+                      FilledButton.icon(
+                        key: const ValueKey('telegram-sales'),
+                        onPressed: s.busy
+                            ? null
+                            : () async {
+                                final opened = await sales.open();
+                                if (!context.mounted || opened) return;
+                                await showPane(
+                                  context,
+                                  t('Telegram did not open', 'تلگرام باز نشد'),
+                                  [
+                                    Text(
+                                      t(
+                                        'Copy this link and open it in a browser.',
+                                        'این لینک را کپی کنید و در مرورگر باز کنید.',
+                                      ),
+                                    ),
+                                    SelectableText(
+                                      sales.destination.toString(),
+                                      textDirection: TextDirection.ltr,
+                                    ),
+                                  ],
+                                );
+                              },
+                        icon: const Icon(Icons.send_outlined),
+                        label: Text(
+                          t('Buy on Telegram', 'خرید از تلگرام'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     OutlinedButton.icon(
                       onPressed: () =>
                           showSubscriptionDialog(context, s.controller),
@@ -66,24 +122,11 @@ class _StorePageState extends State<StorePage> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    if (s.available)
+                    if (s.available && s.linked)
                       TextButton.icon(
-                        onPressed: s.busy
-                            ? null
-                            : s.linked
-                            ? s.unlink
-                            : () => _link(context),
-                        icon: Icon(
-                          s.linked ? Icons.logout : Icons.lock_outline,
-                        ),
-                        label: Text(
-                          s.linked
-                              ? t('Sign out', 'خروج از حساب')
-                              : t(
-                                  'Sign in to PVNetwork',
-                                  'ورود به پی‌وی‌نتورک',
-                                ),
-                        ),
+                        onPressed: s.busy ? null : s.unlink,
+                        icon: const Icon(Icons.logout),
+                        label: Text(t('Sign out', 'خروج از حساب')),
                       ),
                   ],
                 ),

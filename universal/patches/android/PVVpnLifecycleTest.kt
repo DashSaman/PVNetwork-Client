@@ -67,12 +67,12 @@ class PVVpnLifecycleTest {
         val challenge = UUID.randomUUID().toString()
         val answer = UUID.randomUUID().toString()
         // -w bounds connect time. The future also bounds a stalled reply.
-        val pipes = shell.executeShellCommandRw("toybox nc -w 5 192.0.2.1 18443")
+        val pipes = shell.executeShellCommandRw("toybox nc -w 10 192.0.2.1 18443")
         ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).bufferedReader().use { stdout ->
             ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { stdin ->
                 stdin.write("$challenge\n".toByteArray())
                 stdin.flush()
-                server.soTimeout = 6500
+                server.soTimeout = 11500
                 server.accept().use { socket ->
                     check(socket.inetAddress.isLoopbackAddress)
                     socket.soTimeout = 3000
@@ -144,6 +144,13 @@ class PVVpnLifecycleTest {
                     "cycle $cycle: native TUN did not start within 12 seconds",
                     waitFor(12_000L) { PvxrayBridge.isRunning() },
                 )
+                // Native startup and Android routing are separate. A SYN sent
+                // before ConnectivityService applies the VPN to the shell UID
+                // is pinned to the previous network for its entire lifetime.
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                Thread.sleep(1000L)
+                assertTrue("cycle $cycle: lost TUN ownership", PVVpnService.hasNativeOwner())
+                android.util.Log.i("PVNetworkTest", "Cycle $cycle: checking shell UID packet delivery")
                 provePacketFlow(listener)
             } finally {
                 val stop = Intent(app, PVVpnService::class.java)
@@ -151,14 +158,15 @@ class PVVpnLifecycleTest {
                 app.startService(stop)
                 assertTrue(
                     "cycle $cycle: native Xray did not stop within 12 seconds",
-                    waitFor(12_000L) { !PvxrayBridge.isRunning() },
+                    waitFor(12_000L) { !PvxrayBridge.isRunning() && !PVVpnService.hasNativeOwner() },
                 )
                 assertFalse(
                     "cycle $cycle: Xray remained active after stop",
                     PvxrayBridge.isRunning(),
                 )
             }
-            Thread.sleep(250L)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            Thread.sleep(750L)
         }
     }
 }

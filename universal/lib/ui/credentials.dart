@@ -8,6 +8,7 @@ Future<Credentials?> promptCredentials(
   bool key, {
   bool ipsec = false,
   bool ikev2 = false,
+  bool sstp = false,
 }) async {
   final fields = List<String>.filled(3, '');
   String t(String en, String fa) => labelFor(context, en, fa);
@@ -31,6 +32,8 @@ Future<Credentials?> promptCredentials(
                 ? 'IKEv2 / EAP'
                 : ipsec
                 ? 'L2TP / IPsec'
+                : sstp
+                ? 'SSTP / PPP'
                 : 'OpenVPN',
           ),
           content: SingleChildScrollView(

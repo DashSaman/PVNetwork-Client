@@ -24,6 +24,10 @@ class EngineRegistry {
       return null;
     }
     final required = profile.engineRequirements['engine'];
+    if (const {'sstp','l2tp-ipsec'}.contains(profile.engineRequirements['protocols']) &&
+        required == 'windows-ras' && _adapters.containsKey('packet-ppp')) {
+      return _adapters['packet-ppp'];
+    }
     if (profile.protocol == 'IKEV2' && profile.engineRequirements['protocols'] == 'ikev2' &&
         _adapters.containsKey('system-ikev2')) {
       return _adapters['system-ikev2'];

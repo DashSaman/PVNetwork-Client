@@ -5,17 +5,24 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../controller.dart';
 import 'catalog.dart';
+import 'telegram_sales.dart';
 
 class StoreController extends ChangeNotifier {
-  StoreController(this.controller, {StoreGateway? endpoint, String? platform})
-    : gateway =
-          endpoint ??
-          StoreGateway.configured(
-            const String.fromEnvironment('PV_STORE_ORIGIN'),
-          ),
-      channel = platform ?? _platform;
+  StoreController(
+    this.controller, {
+    StoreGateway? endpoint,
+    String? platform,
+    TelegramSales? sales,
+  }) : telegram = sales ?? TelegramSales.configured(),
+       gateway =
+           endpoint ??
+           StoreGateway.configured(
+             const String.fromEnvironment('PV_STORE_ORIGIN'),
+           ),
+       channel = platform ?? _platform;
   final PVController controller;
   final StoreGateway? gateway;
+  final TelegramSales? telegram;
   final String channel;
   static final _platform = Platform.isAndroid
       ? 'play'

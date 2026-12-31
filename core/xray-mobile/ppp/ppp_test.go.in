@@ -1,0 +1,162 @@
+package pvxray
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
+	"fmt"
+	"log/slog"
+	"math/big"
+	"net"
+	"testing"
+	"time"
+
+	"github.com/xen0bit/veepin/dataplane"
+	"github.com/xen0bit/veepin/l2tp"
+	"github.com/xen0bit/veepin/sstp"
+)
+
+func TestPPPInput(t *testing.T) {
+	for _, raw := range []string{"{}", `{"pvPpp":"sstp","server":"bad host","username":"u","password":"p"}`, `{"pvPpp":"l2tp-ipsec","server":"test.example","username":"u","password":"p"}`, `{"pvPpp":"ppp","server":"test.example","username":"u","password":"p"}`} {
+		if _, err := parsePPP(raw); err == nil {
+			t.Fatal("accepted invalid request")
+		}
+	}
+	if _, err := parsePPP(`{"pvPpp":"sstp","server":"test.example","username":"u","password":"p"}`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPPPBridge(t *testing.T) {
+	for _, proto := range []string{"sstp", "l2tp-ipsec"} {
+		t.Run(proto, func(t *testing.T) {
+			d, err := dataplane.PVReserve("pv-local")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer d.Close()
+			const host = "127.0.0.1"
+			ip := net.ParseIP(host)
+			users := map[string]string{"fixture": "temporary"}
+			dns := []net.IP{net.IPv4(10, 33, 0, 1)}
+			req := pppRequest{PvPpp: proto, Server: host, Username: "fixture", Password: users["fixture"]}
+			logger := slog.New(slog.DiscardHandler)
+			var roots *x509.CertPool
+			var port, natPort int
+			if proto == "sstp" {
+				sock, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: ip})
+				if err != nil {
+					t.Fatal(err)
+				}
+				port = sock.Addr().(*net.TCPAddr).Port
+				sock.Close()
+				key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+				if err != nil {
+					t.Fatal(err)
+				}
+				now := time.Now()
+				cert := &x509.Certificate{SerialNumber: big.NewInt(7), IPAddresses: []net.IP{ip}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+				der, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
+				if err != nil {
+					t.Fatal(err)
+				}
+				priv, err := x509.MarshalECPrivateKey(key)
+				if err != nil {
+					t.Fatal(err)
+				}
+				pub := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+				roots = x509.NewCertPool()
+				if !roots.AppendCertsFromPEM(pub) {
+					t.Fatal("invalid fixture certificate")
+				}
+				srv, err := sstp.NewServer(sstp.ServerConfig{ListenIP: host, ListenPort: port, Users: users, Cert: pub, Key: pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: priv}), Pool: "10.33.0.0/24", DNS: dns, TUNName: d.Name(), Logger: logger})
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer srv.Close()
+				go srv.ListenAndServe()
+				for attempt := 0; attempt < 80; attempt++ {
+					c, e := net.DialTimeout("tcp4", fmt.Sprintf("%s:%d", host, port), time.Millisecond*50)
+					if e == nil {
+						c.Close()
+						break
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+				if bad, err := dialPPP(req, port, nil, 0); err == nil {
+					bad.close()
+					t.Fatal("accepted an untrusted server")
+				}
+			} else {
+				sock, err := net.ListenUDP("udp4", &net.UDPAddr{IP: ip})
+				if err != nil {
+					t.Fatal(err)
+				}
+				nat, err := net.ListenUDP("udp4", &net.UDPAddr{IP: ip})
+				if err != nil {
+					t.Fatal(err)
+				}
+				natPort = nat.LocalAddr().(*net.UDPAddr).Port
+				nat.Close()
+				port = sock.LocalAddr().(*net.UDPAddr).Port
+				sock.Close()
+				req.Psk = "temporary-local-test-key"
+				srv, err := l2tp.NewServer(l2tp.ServerConfig{ListenIP: host, PublicIP: host, Port: port, PSK: req.Psk, Users: users, Pool: "10.33.0.0/24", DNS: dns, TUNName: d.Name(), Logger: logger, TestNATPort: natPort})
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer srv.Close()
+				go srv.ListenAndServe()
+			}
+			p, err := dialPPP(req, port, roots, natPort)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pppLive.Store(p)
+			defer StopPPP()
+			if !p.dns.Equal(dns[0]) || !RunningPPP() || PPPAddress(p.id, true) == 0 || PPPAddress(p.id, false) == 0 {
+				t.Fatal("missing IPCP result")
+			}
+			frame := []byte{0x45, 0, 0, 28, 0, 0, 0, 0, 64, 17, 0, 0, 0, 0, 0, 0, 10, 33, 0, 1, 0x04, 0xd2, 0, 53, 0, 8, 0, 0}
+			copy(frame[12:16], p.ip)
+			if PPPInput(p.id+1, frame) || PPPInput(p.id, []byte{0x60}) || !PPPInput(p.id, frame) {
+				t.Fatal("packet ownership")
+			}
+			receive := func(device *dataplane.PVDevice, expected []byte) {
+				t.Helper()
+				got := make(chan []byte, 1)
+				go func() {
+					b := make([]byte, 1500)
+					n := device.Output(b)
+					if n < 0 {
+						n = 0
+					}
+					got <- b[:n]
+				}()
+				select {
+				case b := <-got:
+					if !bytes.Equal(b, expected) {
+						t.Fatalf("packet mismatch: %x", b)
+					}
+				case <-time.After(4 * time.Second):
+					t.Fatal("packet deadline")
+				}
+			}
+			receive(d, frame)
+			copy(frame[12:16], dns[0].To4())
+			copy(frame[16:20], p.ip)
+			if !d.Input(frame) {
+				t.Fatal("reply")
+			}
+			receive(p.device, frame)
+			StopPPP()
+			if RunningPPP() || PPPInput(p.id, frame) || PPPOutput(p.id, make([]byte, 1500)) != -1 {
+				t.Fatal("stale packet accepted")
+			}
+			t.Log("PPP authentication, IPCP, bidirectional IPv4 traffic and teardown passed")
+		})
+	}
+}

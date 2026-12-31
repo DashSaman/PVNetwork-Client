@@ -1,5 +1,11 @@
 # PVNetwork Agent Continuation Protocol
 
+### Gold interface and PPP · 2026-12-31
+
+- [x] Run 52877205251 at 9a85fd6. The release APK launched. Job 163702140337 failed in the second TUN probe at ServerSocket.accept after one successful reply. macOS was cancelled. See docs/KNOWN_ISSUES.md.
+- [x] Add per-service native ownership and wait for teardown before the next probe. Retain the three real request/reply checks. Verify the two PPP carriers twice with loopback peers.
+- [~] Recheck the next revision on the emulator, Apple and Windows hosts. Hardware, external connectivity, verified publisher artwork, payment activation and signing remain separate.
+
 ### Accessible interface · 2026-12-31
 
 - [x] Run 52872401352 at b7e00e4 passed 7/7 checks before the visual redesign. Three TCP replies in emulator job 163687052489, two Windows launches and three Swift/Go replies on macOS.

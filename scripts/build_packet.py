@@ -1,5 +1,6 @@
 """Compile the Apple packet backend from an isolated checkout of pinned dependencies."""
 import argparse
+from stage_ppp import stage
 from pathlib import Path
 import os, platform, shutil, socket, subprocess, tempfile, threading
 
@@ -22,6 +23,7 @@ with tempfile.TemporaryDirectory(prefix="pvpacket-") as temp:
     for name in ("go.mod","go.sum"):
         if (source/name).is_file():
             shutil.copyfile(source/name,work/name)
+    stage(work,root / "veepin")
     run("go","mod","tidy")
     cached = Path(subprocess.check_output(["go","list","-m","-f","{{.Dir}}",module],cwd=work,text=True).strip())
     if not cached.name.endswith("5ca6f4b7d4dc"):
@@ -34,7 +36,7 @@ with tempfile.TemporaryDirectory(prefix="pvpacket-") as temp:
     (dep/"proxy/tun"/f"tun_{backend}.go").write_bytes((source/"apple/packet_tun.go.in").read_bytes())
     run("go","mod","edit",f"-replace={module}={dep.as_posix()}")
     run("go","mod","tidy")
-    run("go","test","-tags=pvpacket","-count=2","-timeout=90s","-ldflags=-checklinkname=0","-run=^TestPacketFlow$","-v","./pvxray")
+    run("go","test","-tags=pvpacket","-count=2","-timeout=120s","-ldflags=-checklinkname=0","-run=^Test(PacketFlow|PPPBridge|PPPInput)$","-v","./pvxray")
     if args.target!="test":
         if backend!="darwin" or not args.out:
             raise RuntimeError("Apple archive needs macOS and --out")

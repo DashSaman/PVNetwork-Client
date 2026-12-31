@@ -1,10 +1,14 @@
 # PVNetwork Project State
 
-PVNetwork version: `0.4.0-dev`
+PVNetwork version: `0.5.0-dev`
 Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
 Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
+
+Build 32 restores the project gold and black Android mark and aligns the illustration, controls and navigation with it. [PPP setup and purchase channels](MOBILE_PPP_AND_SALES.md) describes the two PPP transports on Android and Apple. Windows retains native RAS. Telegram is opt-in for direct builds, with a publisher-selected destination. Store builds default to store billing.
+
+The previous run [52877205251](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52877205251) at 9a85fd6 built Android, iOS and Windows. The second local emulator probe timed out in [job 163702140337](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52877205251/job/163702140337). The macOS job was cancelled. Do not distribute those artifacts as this version.
 
 The 0.4.0+31 redesign combines account and plan controls in one tab. The main action changes with the actual controller state. On large-text or short layouts the illustration yields to the action. The 13 additional accessibility and navigation tests use a stub tunnel, five window sizes, two directions, large text, tap-target, contrast and labeling checks. See [design sources](UI_DESIGN.md). Check the PR run for each revision before distributing its files.
 

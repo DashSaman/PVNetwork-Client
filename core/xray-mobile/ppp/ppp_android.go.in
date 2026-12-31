@@ -1,0 +1,74 @@
+//go:build android
+
+package pvxray
+
+import (
+	"golang.org/x/sys/unix"
+	"sync"
+)
+
+// The service retains the original ParcelFileDescriptor. Duplicate it for the
+// two workers. Closing their copy is deferred until both workers have stopped.
+func AttachPPP(fd int64) error {
+	p := pppLive.Load()
+	if p == nil || fd < 0 {
+		return errPPP
+	}
+	dup, err := unix.Dup(int(fd))
+	if err != nil {
+		return errPPP
+	}
+	if unix.SetNonblock(dup, true) != nil {
+		unix.Close(dup)
+		return errPPP
+	}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	finish := func() { wg.Done(); p.close() }
+	go func() {
+		defer finish()
+		poll := []unix.PollFd{{Fd: int32(dup), Events: unix.POLLIN}}
+		buf := make([]byte, 1500)
+		for {
+			select {
+			case <-p.device.Done():
+				return
+			default:
+			}
+			n, err := unix.Poll(poll, 150)
+			if err == unix.EINTR {
+				continue
+			}
+			if err != nil {
+				return
+			}
+			if n == 0 {
+				continue
+			}
+			n, err = unix.Read(dup, buf)
+			if err == unix.EAGAIN || err == unix.EINTR {
+				continue
+			}
+			if err != nil || n == 0 {
+				return
+			}
+			p.device.Input(buf[:n])
+		}
+	}()
+	go func() {
+		defer finish()
+		buf := make([]byte, 1500)
+		for {
+			n := p.device.Output(buf)
+			if n <= 0 {
+				return
+			}
+			_, err := unix.Write(dup, buf[:n])
+			if err != nil && err != unix.EAGAIN && err != unix.EINTR {
+				return
+			}
+		}
+	}()
+	go func() { wg.Wait(); unix.Close(dup) }()
+	return nil
+}

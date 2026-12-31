@@ -142,7 +142,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sign in to PVNetwork'));
+      await tester.tap(find.text('Sign in to buy'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField)).obscureText,

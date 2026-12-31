@@ -27,10 +27,20 @@ object PvxrayBridge {
     }
 
     fun stop() {
+        Pvxray.stopPPP()
         Pvxray.stop()
     }
 
-    fun isRunning(): Boolean = Pvxray.isRunning()
+    fun negotiate(config: String): List<String>? {
+        if (!org.json.JSONObject(config).has("pvPpp")) return null
+        val addresses = Pvxray.startPPP(config).split(',')
+        check(addresses.size == 2 && Pvxray.runningPPP())
+        return addresses
+    }
+
+    fun attach(tunFd: Int) = Pvxray.attachPPP(tunFd.toLong())
+    fun pppAlive(): Boolean = Pvxray.runningPPP()
+    fun isRunning(): Boolean = Pvxray.isRunning() || pppAlive()
 
     fun queryUplink(): Long = Pvxray.queryUplink()
 

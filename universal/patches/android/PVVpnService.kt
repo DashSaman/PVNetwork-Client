@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Android owns the VPN interface; only this service calls establish().
@@ -36,6 +37,7 @@ class PVVpnService : VpnService() {
     // upstream Xray AndroidTun.Close() is a no-op at the pinned revision.
     // A successful native stop must precede closing this descriptor.
     private var tun: ParcelFileDescriptor? = null
+    private val owner = Any()
     private var startDeadline: Runnable? = null
 
     override fun onCreate() {
@@ -64,6 +66,10 @@ class PVVpnService : VpnService() {
     }
 
     private fun requestStart(config: String, startId: Int) {
+        if (startDeadline != null || nativeOwner.get() === owner) {
+            PvxrayPlugin.reportStartFailure("A VPN session is already starting or active.")
+            return
+        }
         val epoch = ++generation
         clearDeadline()
         val deadline = Runnable {
@@ -87,16 +93,22 @@ class PVVpnService : VpnService() {
             var stage = "core-state"
             try {
                 if (destroying || generation != epoch) return@execute
-                if (PvxrayBridge.isRunning()) {
+                if (!nativeOwner.compareAndSet(null, owner)) {
                     throw IllegalStateException("A VPN core session is already running")
+                }
+                stage = "protocol-handshake"
+                val ppp = PvxrayBridge.negotiate(config)
+                if (destroying || generation != epoch) {
+                    cleanupNative()
+                    return@execute
                 }
                 stage = "vpn-establish"
                 val descriptor = Builder()
                     .setSession("PVNetwork")
-                    .setMtu(1500)
-                    .addAddress("198.18.0.2", 30)
+                    .setMtu(if (ppp == null) 1500 else 1400)
+                    .addAddress(ppp?.get(0) ?: "198.18.0.2", if (ppp == null) 30 else 32)
                     .addAddress("fd42:7076:6e65::2", 126)
-                    .addDnsServer("198.18.0.1")
+                    .addDnsServer(ppp?.get(1) ?: "198.18.0.1")
                     .addRoute("0.0.0.0", 0)
                     .addRoute("::", 0)
                     .setBlocking(false)
@@ -114,7 +126,8 @@ class PVVpnService : VpnService() {
                 // Do not use detachFd(): Go's AndroidTun.Close does not
                 // close the caller-supplied fd. Java retains ownership.
                 stage = "core-start"
-                PvxrayBridge.start(config, descriptor.fd)
+                if (ppp == null) PvxrayBridge.start(config, descriptor.fd)
+                else PvxrayBridge.attach(descriptor.fd)
                 if (destroying || generation != epoch) {
                     cleanupNative()
                     return@execute
@@ -123,6 +136,7 @@ class PVVpnService : VpnService() {
                     if (!destroying && generation == epoch) {
                         clearDeadline()
                         PvxrayPlugin.reportStartSuccess()
+                        if (ppp != null) watchPPP(epoch, startId)
                     }
                 }
             } catch (failure: Throwable) {
@@ -140,6 +154,15 @@ class PVVpnService : VpnService() {
                 }
             }
         }
+    }
+
+    private fun watchPPP(epoch: Long, startId: Int) {
+        main.postDelayed({
+            if (!destroying && generation == epoch) {
+                if (PvxrayBridge.pppAlive()) watchPPP(epoch, startId)
+                else requestStop(startId)
+            }
+        }, 1500)
     }
 
     private fun requestStop(startId: Int) {
@@ -161,6 +184,9 @@ class PVVpnService : VpnService() {
 
     /** Called exclusively on the worker after native start has settled. */
     private fun cleanupNative(): Boolean {
+        // A previous service instance can be destroyed after a new start.
+        // Its final cleanup must not stop another instance's native session.
+        if (nativeOwner.get() !== owner) return true
         var clean = true
         try {
             PvxrayBridge.stop()
@@ -173,6 +199,7 @@ class PVVpnService : VpnService() {
                 clean = false
             }
             tun = null
+            nativeOwner.compareAndSet(owner, null)
         }
         return clean
     }
@@ -234,6 +261,8 @@ class PVVpnService : VpnService() {
     }
 
     companion object {
+        private val nativeOwner = AtomicReference<Any?>(null)
+        fun hasNativeOwner(): Boolean = nativeOwner.get() != null
         const val ACTION_START = "com.pvnetwork.vpn.START"
         const val ACTION_STOP = "com.pvnetwork.vpn.STOP"
         const val EXTRA_CONFIG = "config"

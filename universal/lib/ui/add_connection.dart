@@ -76,6 +76,15 @@ Future<void> showAddConnection(
                   showManualDialog(context, controller);
                 },
               ),
+              _Tile(
+                Icons.vpn_key_outlined,
+                t('Server address', 'آدرس سرور'),
+                'SSTP · L2TP/IPsec · IKEv2',
+                () {
+                  Navigator.pop(sheetContext);
+                  showServerAddress(context, controller);
+                },
+              ),
             ],
           ),
         ),
@@ -170,6 +179,127 @@ Future<void> importFile(BuildContext context, PVController controller) async {
   } catch (error) {
     if (context.mounted) _error(context, error);
   }
+}
+
+Future<void> showServerAddress(
+  BuildContext context,
+  PVController controller,
+) async {
+  String t(String en, String fa) => labelFor(context, en, fa);
+  var address = '';
+  var mode = 'sstp';
+  var saving = false;
+  String? error;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, update) => AlertDialog(
+        scrollable: true,
+        title: Text(t('Server address', 'آدرس سرور')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: mode,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: t('Connection type', 'نوع اتصال'),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'sstp', child: Text('SSTP / PPP')),
+                DropdownMenuItem(
+                  value: 'l2tp-ipsec',
+                  child: Text('L2TP/IPsec / PPP'),
+                ),
+                DropdownMenuItem(value: 'ikev2', child: Text('IKEv2')),
+              ],
+              onChanged: saving
+                  ? null
+                  : (v) => update(() {
+                      if (v != null) mode = v;
+                    }),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              autocorrect: false,
+              enableSuggestions: false,
+              keyboardType: TextInputType.url,
+              textDirection: TextDirection.ltr,
+              enabled: !saving,
+              onChanged: (v) => update(() {
+                address = v.trim();
+                error = null;
+              }),
+              decoration: InputDecoration(
+                labelText: t('Server name or IP', 'نام یا آی‌پی سرور'),
+                hintText: 'vpn.example.org',
+                errorText: error,
+                errorMaxLines: 3,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              t(
+                'You will be asked for credentials when you connect.',
+                'نام کاربری و رمز را هنگام اتصال وارد کنید.',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: saving ? null : () => Navigator.pop(ctx),
+            child: Text(t('Cancel', 'انصراف')),
+          ),
+          FilledButton(
+            onPressed: saving || address.isEmpty
+                ? null
+                : () async {
+                    if (saving) return;
+                    update(() => saving = true);
+                    try {
+                      if (address.length > 253 ||
+                          address
+                              .split('.')
+                              .any(
+                                (part) => !RegExp(
+                                  r'^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$',
+                                ).hasMatch(part),
+                              )) {
+                        throw const FormatException();
+                      }
+                      await controller.addRaw(
+                        '$mode://$address',
+                        source: 'manual',
+                      );
+                      if (ctx.mounted &&
+                          ModalRoute.of(ctx)?.isCurrent == true) {
+                        Navigator.pop(ctx);
+                      }
+                    } on FormatException {
+                      if (ctx.mounted) {
+                        update(() {
+                          saving = false;
+                          error = t(
+                            'Enter only the server name or IP.',
+                            'فقط نام یا آی‌پی سرور را وارد کنید.',
+                          );
+                        });
+                      }
+                    } catch (e) {
+                      if (ctx.mounted) {
+                        update(() => saving = false);
+                        _error(ctx, e);
+                      }
+                    }
+                  },
+            child: Text(t('Add server', 'افزودن سرور')),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 Future<void> showManualDialog(

@@ -7,11 +7,13 @@ import 'xray_mobile_binding.dart';
 /// provider may ask it to stop. Never stop an existing OS or OpenVPN session.
 class AppleXrayBinding implements XrayMobileBinding {
   AppleXrayBinding({
+    this.ppp = false,
     this.channel = const MethodChannel('com.pvnetwork.vpn/openvpn'),
     this.poll = const Duration(milliseconds: 300),
     this.deadline = const Duration(seconds: 45),
   });
   final MethodChannel channel;
+  final bool ppp;
   final Duration poll, deadline;
   bool _owns = false;
   bool _cancelled = false;
@@ -35,6 +37,15 @@ class AppleXrayBinding implements XrayMobileBinding {
   Future<bool> validateConfig(String config) async {
     try {
       final doc = jsonDecode(config) as Map;
+      if (ppp) {
+        return const {'sstp', 'l2tp-ipsec'}.contains(doc['pvPpp']) &&
+            doc['server'] is String &&
+            doc['username'] is String &&
+            doc['password'] is String &&
+            (doc['pvPpp'] == 'sstp'
+                ? !doc.containsKey('psk')
+                : doc['psk'] is String);
+      }
       final inbound = (doc['inbounds'] as List).single as Map;
       final out = (doc['outbounds'] as List).first as Map;
       final settings = inbound['settings'] as Map;

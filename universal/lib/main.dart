@@ -5,6 +5,7 @@ import 'ui/page_frame.dart';
 import 'dart:io';
 import 'core/engine/openvpn_adapter.dart';
 import 'core/engine/ikev2_adapter.dart';
+import 'core/engine/ppp_adapter.dart';
 import 'core/engine/windows_openvpn_adapter.dart';
 import 'core/engine/windows_ras_adapter.dart';
 import 'core/engine/windows_xray_binding.dart';
@@ -32,6 +33,18 @@ Future<void> main() async {
   );
   final nav = GlobalKey<NavigatorState>();
   if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+    c.registry.register(
+      PppAdapter(
+        c.repository,
+        (ipsec) => promptCredentials(
+          nav.currentState!.overlay!.context,
+          true,
+          ipsec,
+          ipsec: ipsec,
+          sstp: !ipsec,
+        ),
+      ),
+    );
     c.registry.register(
       Ikev2Adapter(
         c.repository,

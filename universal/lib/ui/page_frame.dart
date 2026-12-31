@@ -7,18 +7,18 @@ ThemeData pvTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final scheme =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xff1649d5),
+        seedColor: const Color(0xffe8ad34),
         brightness: brightness,
       ).copyWith(
-        primary: Color(dark ? 0xffa8c8ff : 0xff154ace),
-        onPrimary: Color(dark ? 0xff082451 : 0xffffffff),
-        surface: Color(dark ? 0xff14263c : 0xffffffff),
-        onSurface: Color(dark ? 0xfff4f8ff : 0xff102643),
-        onSurfaceVariant: Color(dark ? 0xffbfcee1 : 0xff465e76),
-        surfaceContainerLow: Color(dark ? 0xff192f47 : 0xfff1f6fc),
-        primaryContainer: Color(dark ? 0xff234575 : 0xffe6efff),
-        onPrimaryContainer: Color(dark ? 0xffe8f1ff : 0xff123eaa),
-        outlineVariant: Color(dark ? 0xff304862 : 0xffdce6f1),
+        primary: Color(dark ? 0xfff6c85f : 0xff714600),
+        onPrimary: Color(dark ? 0xff231900 : 0xffffffff),
+        surface: Color(dark ? 0xff222124 : 0xffffffff),
+        onSurface: Color(dark ? 0xfffff7e7 : 0xff201e1c),
+        onSurfaceVariant: Color(dark ? 0xffdbd4c6 : 0xff5a5144),
+        surfaceContainerLow: Color(dark ? 0xff302e2b : 0xfff8f5ee),
+        primaryContainer: Color(dark ? 0xff564323 : 0xffffeac0),
+        onPrimaryContainer: Color(dark ? 0xffffeccc : 0xff654100),
+        outlineVariant: Color(dark ? 0xff4e4940 : 0xffe4dccf),
       );
   final base = ThemeData(
     useMaterial3: true,
@@ -27,7 +27,7 @@ ThemeData pvTheme(Brightness brightness) {
   );
   final edge = RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
   return base.copyWith(
-    scaffoldBackgroundColor: Color(dark ? 0xff0a192a : 0xfff3f7fc),
+    scaffoldBackgroundColor: Color(dark ? 0xff121215 : 0xfffaf7f1),
     textTheme: base.textTheme
         .copyWith(
           bodyMedium: base.textTheme.bodyMedium!.copyWith(
@@ -69,6 +69,8 @@ ThemeData pvTheme(Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(56, 58),
+        backgroundColor: const Color(0xfff0b840),
+        foregroundColor: const Color(0xff211b10),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',

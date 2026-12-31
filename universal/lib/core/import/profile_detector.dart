@@ -73,6 +73,7 @@ class ProfileDetector {
     'https',
     'wireguard',
     'sstp',
+    'l2tp',
     'l2tp-ipsec',
     'ikev2',
   };
@@ -112,15 +113,16 @@ class ProfileDetector {
     final uri = Uri.tryParse(firstLine);
     if (uri != null && supportedSchemes.contains(uri.scheme.toLowerCase())) {
       if (uri.scheme.toLowerCase() == 'vmess') return _vmess(firstLine, sourceType);
-      if (const {'sstp', 'ikev2', 'l2tp-ipsec'}.contains(uri.scheme)) {
+      if (const {'sstp', 'ikev2', 'l2tp-ipsec', 'l2tp'}.contains(uri.scheme)) {
         if (uri.userInfo.isNotEmpty || uri.hasPort || uri.hasQuery || uri.hasFragment ||
             uri.path.isNotEmpty || !RegExp(r'^[a-zA-Z0-9.-]+$').hasMatch(uri.host) || raw != firstLine) {
           throw const FormatException('Use a server name without credentials.');
         }
+        final mode = uri.scheme == 'l2tp' ? 'l2tp-ipsec' : uri.scheme;
         return ProfileDetectionResult(
-          protocol: uri.scheme.toUpperCase(), name: uri.host, sourceType: sourceType,
+          protocol: mode.toUpperCase(), name: uri.host, sourceType: sourceType,
           rawSource: raw, endpoint: uri.host,
-          engineRequirements: {'engine': 'windows-ras', 'protocols': uri.scheme},
+          engineRequirements: {'engine': 'windows-ras', 'protocols': mode},
         );
       }
       if (uri.scheme == 'http' || uri.scheme == 'https') {
