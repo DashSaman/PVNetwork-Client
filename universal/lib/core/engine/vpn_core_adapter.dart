@@ -36,12 +36,14 @@ class VpnCoreStatistics {
     this.downloadBytes = 0,
     this.startedAt,
     this.latencyMs,
+    this.jitterMs,
   });
 
   final int uploadBytes;
   final int downloadBytes;
   final DateTime? startedAt;
   final int? latencyMs;
+  final int? jitterMs;
 }
 
 class VpnCoreEvent {

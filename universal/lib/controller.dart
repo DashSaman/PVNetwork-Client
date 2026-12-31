@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'core/engine/vpn_core_adapter.dart';
+import 'core/engine/custom_routes.dart';
+import 'core/engine/quality.dart';
 import 'core/engine/session_adapter.dart';
 import 'core/engine/xray_adapter.dart';
 import 'core/import/profile_detector.dart';
@@ -58,6 +60,21 @@ class PVController extends ChangeNotifier {
   }
 
   final ProfileRepository repository;
+  List<UserRoute> _routes = const [];
+  List<UserRoute> get routes => _routes;
+  void _applyRoutes(List<UserRoute> entries) {
+    _routes = List.unmodifiable(entries);
+    final core = registry['xray-core'];
+    if (core is XrayAdapter) core.userRoutes = _routes;
+    _notify();
+  }
+  Future<void> saveRoutes(List<UserRoute> entries) {
+    final copy = List<UserRoute>.unmodifiable(entries);
+    return _serialize(() async {
+      await repository.saveRoutes(copy);
+      _applyRoutes(copy);
+    });
+  }
   final preferences = ValueNotifier<({String theme, String language, bool probes, String region})>(
     (theme: 'light', language: 'system', probes: false, region: 'off'),
   );
@@ -100,6 +117,48 @@ class PVController extends ChangeNotifier {
   PVLinkState linkState = PVLinkState.disconnected;
   String? lastError;
   VpnCoreStatistics? stats;
+  final _quality = QualityWindow();
+  bool _measuring = false;
+  bool get measuring => _measuring;
+  int? get pingMs => _quality.hasResult ? _quality.ping : stats?.latencyMs;
+  int? get jitterMs => _quality.hasResult ? _quality.jitter : stats?.jitterMs;
+  bool get qualityFailed => !_measuring && _quality.hasResult && _quality.ping == null;
+  void _clearQuality() {
+    _measuring = false;
+    _quality.clear();
+  }
+
+  Future<void> checkQuality() async {
+    final session = _activeAdapter;
+    final generation = _intentGeneration;
+    if (_measuring || session == null || linkState != PVLinkState.connected) return;
+    bool valid() => _current(generation) && identical(_activeAdapter, session) &&
+        linkState == PVLinkState.connected;
+    _quality.clear();
+    _measuring = true;
+    _notify();
+    try {
+      for (var i = 0; i < 4 && valid(); i++) {
+        int? result;
+        try {
+          if (!await session.healthCheck() || !valid()) return;
+          result = await (session is XrayAdapter ? session.measureDelay() : deviceHttpsTiming())
+              .timeout(const Duration(seconds: 9));
+        } catch (_) {
+          // Keep the VPN running if the measurement endpoint is unavailable.
+        }
+        if (!valid()) return;
+        _quality.record(result);
+        _notify();
+        if (i != 3) await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    } finally {
+      if (_current(generation)) {
+        _measuring = false;
+        _notify();
+      }
+    }
+  }
 
   PVProfile? get selected {
     for (final profile in profiles) {
@@ -177,6 +236,7 @@ class PVController extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    _applyRoutes(await repository.loadRoutes());
     _applyPreferences(await repository.loadTheme(), await repository.loadLanguage(), await repository.loadProbes(), await repository.loadRegion());
     final loaded = await repository.loadProfiles();
     profiles
@@ -311,6 +371,7 @@ class PVController extends ChangeNotifier {
 
     final generation = ++_intentGeneration;
     _activeAdapter = chosen;
+    _clearQuality();
     lastError = null;
     stats = null;
     linkState = PVLinkState.connecting;
@@ -376,6 +437,7 @@ class PVController extends ChangeNotifier {
     _statsTimer?.cancel();
     _statsTimer = null;
     stats = null;
+    _clearQuality();
     linkState = PVLinkState.disconnecting;
     _notify();
     return _serialize(() async {

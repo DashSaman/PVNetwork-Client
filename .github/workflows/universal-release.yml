@@ -45,12 +45,14 @@ jobs:
         run: |
           flutter pub get
           dart run tool/export_xray_fixtures.dart ../core/xray-mobile/config-fixtures
+          dart run tool/export_additional_fixtures.dart ../core/xray-mobile/extra-fixtures
           test "$(find ../core/xray-mobile/config-fixtures -name '*.json' | wc -l)" -eq 8
       - name: Validate configs with pinned Xray
         working-directory: core/xray-mobile
         run: |
           go mod tidy
           PV_REQUIRE_XRAY_FIXTURES=1 go test ./pvxray -run 'Test(PVNetworkGeneratedConfigsAgainstPinnedCore|DartGeneratedVlessHasRealLocalHandshakeAndDataPath)' -v
+          PV_REQUIRE_XRAY_FIXTURES=1 go test ./pvxray -run '^TestPVEncryptedLoopback$' -ldflags=-checklinkname=0 -count=2 -v
 
   android:
     name: Android APK
@@ -241,6 +243,11 @@ jobs:
           $env:PV_FIXTURES = Join-Path $env:PV_WIN_BIN config-fixtures
           dart run tool/export_xray_fixtures.dart $env:PV_FIXTURES
           if ($LASTEXITCODE) { exit 1 }
+          dart run tool/export_additional_fixtures.dart ../core/xray-mobile/extra-fixtures
+          if ($LASTEXITCODE) { exit 1 }
+          $env:PV_REQUIRE_XRAY_FIXTURES = '1'
+          go -C ../core/xray-mobile test ./pvxray -run '^TestPVEncryptedLoopback$' -ldflags=-checklinkname=0 -count=2 -v
+          if ($LASTEXITCODE) { exit 1 }
           flutter test tool/windows_engine_test.dart
           if ($LASTEXITCODE) { exit 1 }
           flutter test tool/package_icons_test.dart
@@ -347,6 +354,9 @@ jobs:
           flutter analyze
           flutter test
           flutter test tool/package_icons_test.dart
+          dart run tool/export_xray_fixtures.dart ../core/xray-mobile/config-fixtures
+          dart run tool/export_additional_fixtures.dart ../core/xray-mobile/extra-fixtures
+          (cd ../core/xray-mobile && go mod tidy && PV_REQUIRE_XRAY_FIXTURES=1 go test ./pvxray -run '^TestPVEncryptedLoopback$' -ldflags=-checklinkname=0 -count=2 -v)
           flutter build macos --release --dart-define=PV_DIRECT_DISTRIBUTION=true --dart-define=PV_TELEGRAM_SALES="$PV_SALES"
         env:
           PV_SALES: ${{ vars.PV_TELEGRAM_SALES || 'pvnetwork_bot' }}
@@ -363,6 +373,12 @@ jobs:
           name: pvnetwork-macos-dev
           path: dist/PVNetwork-macOS-dev.zip
           if-no-files-found: error
+      - name: Launch a disposable macOS test copy twice
+        run: |
+          APP=$(find buildhost/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+          ditto "$APP" "$RUNNER_TEMP/PVTest.app"
+          codesign --force --deep --sign - "$RUNNER_TEMP/PVTest.app"
+          python3 scripts/apple_launch.py macos "$RUNNER_TEMP/PVTest.app"
 
   ios_unsigned:
     name: iOS unsigned
@@ -410,5 +426,10 @@ jobs:
           name: pvnetwork-ios-unsigned-dev
           path: dist/PVNetwork-iOS-Unsigned-dev.zip
           if-no-files-found: error
+      - name: Launch the iPhone simulator build twice
+        run: |
+          python3 scripts/build_packet.py simulator --out buildhost/ios/PVOpenVPN
+          (cd buildhost && flutter build ios --simulator --debug)
+          python3 scripts/apple_launch.py ios buildhost/build/ios/iphonesimulator/Runner.app
 
 # No GitHub Release job before a real VPN adapter passes E2E.

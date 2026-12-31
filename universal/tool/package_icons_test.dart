@@ -1,11 +1,10 @@
-// Build launcher resources from the exact painter used in the Flutter UI.
+// Resize the original, unmodified brand asset used by the Flutter UI.
 // Run only against generated hosts, as in Universal Validation.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vpn/ui/brand_mark.dart';
 
 Uint8List _uint32(int n) => (ByteData(4)..setUint32(0, n)).buffer.asUint8List();
 
@@ -23,12 +22,10 @@ List<int> _chunk(String type, List<int> data) {
 }
 
 Future<Uint8List> _png(int size) async {
-  final recording = ui.PictureRecorder();
-  final canvas = ui.Canvas(recording);
-  const PVMarkPainter().paint(canvas, ui.Size.square(size.toDouble()));
-  final picture = recording.endRecording();
-  final image = await picture.toImage(size, size);
-  picture.dispose();
+  final source = await File('lib/assets/brand/pvnetwork.jpg').readAsBytes();
+  final codec = await ui.instantiateImageCodec(source, targetWidth: size, targetHeight: size);
+  final image = (await codec.getNextFrame()).image;
+  codec.dispose();
   final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
   image.dispose();
   // App Store icons require RGB without an alpha channel.

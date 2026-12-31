@@ -180,15 +180,18 @@ class HomePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            tip,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.onSurfaceVariant,
-              fontSize: 17,
-              height: 1.65,
+          if (connected && !_compactMetrics(context))
+            _QualityBar(controller: c)
+          else
+            Text(
+              tip,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
+                fontSize: 17,
+                height: 1.65,
+              ),
             ),
-          ),
         ],
       );
       final help = IconButton.filledTonal(
@@ -312,6 +315,7 @@ class HomePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+          if (connected && _compactMetrics(context)) _QualityBar(controller: c),
           if (p == null)
             TextButton.icon(
               onPressed: () => showSubscriptionDialog(context, c),
@@ -608,10 +612,15 @@ class HomePage extends StatelessWidget {
         ),
       if (c.adapterFor(p) != null)
         (t('Engine', 'موتور اتصال'), c.adapterFor(p)!.id),
-      if (verified) (t('Latency', 'زمان پاسخ'), '${stats!.latencyMs} ms'),
+      if (c.linkState == PVLinkState.connected && c.pingMs != null)
+        (t('Ping', 'پینگ'), '${c.pingMs} ms'),
+      if (c.linkState == PVLinkState.connected && c.jitterMs != null)
+        (t('Jitter', 'جیتر'), '${c.jitterMs} ms'),
       (
         t('HTTPS check', 'بررسی ارتباط HTTPS'),
-        verified ? t('Passed', 'موفق') : t('Not verified', 'تأیید نشده'),
+        (verified || (c.linkState == PVLinkState.connected && c.pingMs != null))
+            ? t('Passed', 'موفق')
+            : t('Not verified', 'تأیید نشده'),
       ),
       if (stats != null)
         (t('Download', 'دریافت'), humanBytes(stats.downloadBytes)),
@@ -625,6 +634,104 @@ class HomePage extends StatelessWidget {
           subtitle: Text(item.$2),
         ),
     ]);
+  }
+}
+
+bool _compactMetrics(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(16) > 20.8 ||
+    MediaQuery.sizeOf(context).height < 600;
+
+class _QualityBar extends StatelessWidget {
+  const _QualityBar({required this.controller});
+  final PVController controller;
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    String t(String en, String fa) => labelFor(context, en, fa);
+    final colors = Theme.of(context).colorScheme;
+    Widget metric(String name, int? ms) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          name,
+          style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant),
+        ),
+        Text(
+          ms == null ? '—' : '$ms ms',
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 19,
+            color: colors.onSurface,
+          ),
+        ),
+      ],
+    );
+    Future<void> run() async {
+      final current = c.selectedId;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(t('Connection test', 'تست اتصال')),
+          content: Text(
+            t(
+              'Measure response time and variation with four HTTPS requests to Google over the current connection.',
+              'برای اندازه‌گیری پینگ و جیتر، چهار درخواست HTTPS با اتصال فعلی به گوگل فرستاده می‌شود.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('Cancel', 'انصراف')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('Test', 'تست')),
+            ),
+          ],
+        ),
+      );
+      if (context.mounted && confirmed == true && c.selectedId == current) {
+        await c.checkQuality();
+      }
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 24,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            metric(t('Ping', 'پینگ'), c.pingMs),
+            metric(t('Jitter', 'جیتر'), c.jitterMs),
+            TextButton.icon(
+              key: const ValueKey('check-quality'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(70, 48),
+                backgroundColor: colors.surface.withValues(alpha: .83),
+              ),
+              onPressed: c.measuring ? null : run,
+              icon: c.measuring
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.speed_rounded),
+              label: Text(t('Test', 'تست')),
+            ),
+          ],
+        ),
+        if (c.qualityFailed)
+          Text(
+            t('No response. Try again.', 'پاسخی دریافت نشد. دوباره تلاش کنید.'),
+            textAlign: TextAlign.center,
+          ),
+      ],
+    );
   }
 }
 

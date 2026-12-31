@@ -6,7 +6,7 @@ import os, platform, shutil, socket, subprocess, tempfile, threading
 
 source = Path(__file__).resolve().parents[1] / "core/xray-mobile"
 parser = argparse.ArgumentParser()
-parser.add_argument("target", choices=("test", "ios", "macos"))
+parser.add_argument("target", choices=("test", "ios", "macos", "simulator"))
 parser.add_argument("--out", type=Path)
 args = parser.parse_args()
 module = "github.com/xtls/xray-core"
@@ -42,14 +42,17 @@ with tempfile.TemporaryDirectory(prefix="pvpacket-") as temp:
             raise RuntimeError("Apple archive needs macOS and --out")
         out = args.out.resolve()
         out.mkdir(parents=True,exist_ok=True)
-        ios = args.target=="ios"
-        sdk = "iphoneos" if ios else "macosx"
+        simulator = args.target == "simulator"
+        ios = args.target in ("ios","simulator")
+        sdk = "iphonesimulator" if simulator else ("iphoneos" if ios else "macosx")
         def xcrun(*fields):
             return subprocess.check_output(["xcrun","--sdk",sdk,*fields],text=True).strip()
         archives=[]
         for arch in (["arm64"] if ios else ["arm64","amd64"]):
             cpu = "x86_64" if arch=="amd64" else arch
             flags = f"-isysroot {xcrun('--show-sdk-path')} -arch {cpu} " + ("-miphoneos-version-min=15.0" if ios else "-mmacosx-version-min=11.0")
+            if simulator:
+                flags = f"-isysroot {xcrun('--show-sdk-path')} -target arm64-apple-ios15.0-simulator"
             env = dict(os.environ,GOOS="ios" if ios else "darwin",GOARCH=arch,CGO_ENABLED="1",
                        CC=xcrun("--find","clang"),CGO_CFLAGS=flags,CGO_LDFLAGS=flags)
             lib=root/f"PVPacket-{arch}.a"

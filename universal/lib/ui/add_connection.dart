@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../controller.dart';
+import '../core/import/smart_import.dart';
 import '../core/import/subscription.dart';
+import 'qr_import.dart';
+import 'dart:io';
 import 'page_frame.dart';
 
 Future<void> showAddConnection(
@@ -28,11 +31,11 @@ Future<void> showAddConnection(
               ),
               const SizedBox(height: 12),
               _Tile(
-                Icons.content_paste,
-                t('Paste a link', 'چسباندن لینک'),
+                Icons.content_paste_rounded,
+                t('Import from clipboard', 'ورود از کلیپ‌بورد'),
                 t(
-                  'Use the link you just copied',
-                  'لینکی را که کپی کرده‌اید وارد کنید',
+                  'Subscription, WireGuard, V2Ray or OpenVPN',
+                  'اشتراک، وایرگارد، V2Ray یا OpenVPN',
                 ),
                 () async {
                   Navigator.pop(sheetContext);
@@ -40,49 +43,58 @@ Future<void> showAddConnection(
                 },
               ),
               _Tile(
+                Icons.qr_code_scanner_rounded,
+                t('Import QR code', 'ورود با کد QR'),
+                Platform.isWindows || Platform.isLinux
+                    ? t('Choose QR image', 'انتخاب عکس کد QR')
+                    : t(
+                        'Scan or choose an image',
+                        'اسکن با دوربین یا انتخاب عکس',
+                      ),
+                () async {
+                  Navigator.pop(sheetContext);
+                  await importQr(context, controller);
+                },
+              ),
+              _Tile(
                 Icons.file_open_outlined,
                 t('Choose a file', 'انتخاب فایل'),
-                t(
-                  'OpenVPN, WireGuard or a text file',
-                  'فایل OpenVPN، وایرگارد یا متن',
-                ),
+                'OpenVPN · WireGuard · V2Ray',
                 () async {
                   Navigator.pop(sheetContext);
                   await importFile(context, controller);
                 },
               ),
-              _Tile(
-                Icons.link,
-                t('Subscription link', 'لینک اشتراک'),
-                t(
-                  'Preview servers before saving',
-                  'فهرست سرورها را پیش از ذخیره ببینید',
-                ),
-                () {
-                  Navigator.pop(sheetContext);
-                  showSubscriptionDialog(context, controller);
-                },
-              ),
-              _Tile(
-                Icons.edit_note,
-                t('Manual configuration', 'ورود دستی'),
-                t(
-                  'Type or paste full settings',
-                  'مشخصات سرور را خودتان وارد کنید',
-                ),
-                () {
-                  Navigator.pop(sheetContext);
-                  showManualDialog(context, controller);
-                },
-              ),
-              _Tile(
-                Icons.vpn_key_outlined,
-                t('Server address', 'آدرس سرور'),
-                'SSTP · L2TP/IPsec · IKEv2',
-                () {
-                  Navigator.pop(sheetContext);
-                  showServerAddress(context, controller);
-                },
+              ExpansionTile(
+                leading: const Icon(Icons.tune_rounded),
+                title: Text(t('More options', 'روش‌های دیگر')),
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.link),
+                    title: Text(t('Subscription link', 'لینک اشتراک')),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showSubscriptionDialog(context, controller);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.edit_note),
+                    title: Text(t('Manual configuration', 'ورود دستی')),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showManualDialog(context, controller);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.vpn_key_outlined),
+                    title: Text(t('Server address', 'آدرس سرور')),
+                    subtitle: const Text('SSTP · L2TP/IPsec · IKEv2'),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showServerAddress(context, controller);
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -117,66 +129,120 @@ Future<void> importClipboard(
   PVController controller,
 ) async {
   try {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final value = data?.text?.trim() ?? '';
-    if (value.isEmpty) {
-      throw const FormatException(
-        'Clipboard does not contain configuration text.',
-      );
-    }
-    if (!value.contains('\n') && value.startsWith('https://')) {
-      if (context.mounted) {
-        await showSubscriptionDialog(context, controller, initialUrl: value);
-      }
-      return;
-    }
-    await controller.addRaw(value, source: 'clipboard');
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            labelFor(context, 'Connection imported.', 'سرور اضافه شد.'),
-          ),
+    final value = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    if (!context.mounted) return;
+    if (value.trim().isEmpty) {
+      _error(
+        context,
+        const FormatException(),
+        message: labelFor(
+          context,
+          'Copy a configuration first.',
+          'اول کانفیگ یا لینک اشتراک را کپی کنید.',
         ),
       );
+      return;
     }
+    await importText(context, controller, value, 'clipboard');
   } catch (error) {
     if (context.mounted) _error(context, error);
   }
 }
 
-Future<void> importFile(BuildContext context, PVController controller) async {
+Future<void> importQr(BuildContext context, PVController controller) async {
+  String? value;
   try {
-    // Read XFile bytes from the selected document provider, rather than
-    // assuming a filesystem path exists (Android SAF/iCloud/cloud drives).
-    final picked = await openFile();
-    if (picked == null) return;
-    const extensions = <String>{'ovpn', 'conf', 'json', 'yaml', 'yml', 'txt'};
-    final extension = picked.name.split('.').last.toLowerCase();
-    if (!extensions.contains(extension)) {
-      throw const FormatException(
-        'Unsupported file format. Select .ovpn, .conf, .json, .yaml, .yml or .txt.',
-      );
-    }
-    if (await picked.length() > 2 * 1024 * 1024) {
-      throw const FormatException(
-        'Configuration file exceeds the 2 MiB import limit.',
-      );
-    }
-    final raw = await picked.readAsString();
-    if (raw.trim().isEmpty) {
-      throw const FormatException('The selected file is empty or unreadable.');
-    }
-    await controller.addRaw(raw, source: 'file:$extension');
+    value = await readQr(context);
+  } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(labelFor(context, 'File imported.', 'فایل وارد شد.')),
+      _error(
+        context,
+        error,
+        message: labelFor(
+          context,
+          'No readable QR code found.',
+          'کد QR خوانا پیدا نشد.',
         ),
       );
     }
+    return;
+  }
+  if (context.mounted && value != null) {
+    await importText(context, controller, value, 'qr');
+  }
+}
+
+Future<void> importFile(BuildContext context, PVController controller) async {
+  try {
+    final picked = await openFile();
+    if (picked == null) return;
+    final raw = await readConfiguration(picked);
+    if (context.mounted) await importText(context, controller, raw, 'file');
   } catch (error) {
-    if (context.mounted) _error(context, error);
+    if (context.mounted) {
+      _error(
+        context,
+        error,
+        message: labelFor(
+          context,
+          'Choose a text configuration up to 2 MB.',
+          'فایل متنی تنظیمات تا ۲ مگابایت انتخاب کنید.',
+        ),
+      );
+    }
+  }
+}
+
+Future<void> importText(
+  BuildContext context,
+  PVController controller,
+  String value,
+  String source,
+) async {
+  try {
+    final parsed = SmartImport.parse(value);
+    if (parsed.subscription case final url?) {
+      await showSubscriptionDialog(context, controller, initialUrl: url);
+      return;
+    }
+    final first = parsed.items.first.protocol;
+    final origin = source != 'file'
+        ? source
+        : first.startsWith('OpenVPN')
+        ? 'file:ovpn'
+        : first == 'WireGuard'
+        ? 'file:conf'
+        : 'file:txt';
+    await controller.addRaw(parsed.text, source: origin);
+    if (context.mounted) {
+      final msg =
+          labelFor(
+                context,
+                'Imported {n} · {type}',
+                '{n} مورد اضافه شد · {type}',
+              )
+              .replaceAll('{n}', parsed.items.length.toString())
+              .replaceAll('{type}', parsed.summary);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+  } catch (error) {
+    if (context.mounted) {
+      _error(
+        context,
+        error,
+        message: error is FormatException
+            ? labelFor(
+                context,
+                'Unrecognized configuration. Use a full profile or an HTTPS subscription.',
+                'کانفیگ شناخته نشد. فایل کامل یا لینک اشتراک HTTPS را وارد کنید.',
+              )
+            : labelFor(
+                context,
+                'Could not save this setting.',
+                'ذخیرهٔ تنظیمات انجام نشد.',
+              ),
+      );
+    }
   }
 }
 
@@ -535,24 +601,25 @@ Future<void> showSubscriptionDialog(
   );
 }
 
-void _error(BuildContext context, Object error) {
+void _error(BuildContext context, Object error, {String? message}) {
   showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
       title: Text(labelFor(context, 'Could not add server', 'سرور اضافه نشد')),
       content: Text(
-        error is FormatException
-            ? labelFor(
-                context,
-                'Check the link or file with your provider.',
-                'لینک یا فایل کامل نیست. آن را دوباره از سرویس‌دهنده بگیرید.',
-              )
-            : labelFor(
-                context,
-                'Check the HTTPS link, internet access and device settings.',
-                'لینک معتبر HTTPS، دسترسی به اینترنت و تنظیمات دستگاه را بررسی کنید.',
-              ),
+        message ??
+            (error is FormatException
+                ? labelFor(
+                    context,
+                    'Check the link or file with your provider.',
+                    'لینک یا فایل کامل نیست. آن را دوباره از سرویس‌دهنده بگیرید.',
+                  )
+                : labelFor(
+                    context,
+                    'Check the HTTPS link, internet access and device settings.',
+                    'لینک معتبر HTTPS، دسترسی به اینترنت و تنظیمات دستگاه را بررسی کنید.',
+                  )),
       ),
       actions: [
         TextButton(

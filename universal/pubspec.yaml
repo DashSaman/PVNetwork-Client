@@ -1,7 +1,7 @@
 name: vpn
 description: PVNetwork Universal VPN and proxy client.
 publish_to: "none"
-version: 0.7.0+35
+version: 0.8.0+36
 
 environment:
   sdk: ">=3.12.0 <4.0.0"
@@ -13,6 +13,8 @@ dependencies:
     sdk: flutter
   flutter_secure_storage: 10.3.1
   file_selector: 1.1.0
+  mobile_scanner: 7.5.1
+  zxing2: 0.2.4
   openvpn_flutter: 2.0.2
   in_app_purchase: 3.3.2
   url_launcher: ^6.3.2
@@ -26,6 +28,7 @@ flutter:
   uses-material-design: true
   assets:
     - lib/assets/brand/valley.png
+    - lib/assets/brand/pvnetwork.jpg
     - lib/assets/fonts/OFL.txt
     - lib/assets/locales/LICENSES.txt
   fonts:

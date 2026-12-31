@@ -7,6 +7,8 @@ import '../storage/profile_repository.dart';
 import '../security/safe_error.dart';
 import 'vpn_core_adapter.dart';
 import 'xray_config_builder.dart';
+import 'custom_routes.dart';
+import 'quality.dart';
 import 'xray_mobile_binding.dart';
 import 'apple_xray_binding.dart';
 
@@ -14,6 +16,7 @@ import 'apple_xray_binding.dart';
 /// [XrayMobileBinding]; the adapter itself is pure Dart and unit-testable.
 class XrayAdapter implements VpnCoreAdapter {
   String directRegion = 'off';
+  List<UserRoute> userRoutes = const [];
   XrayAdapter({
     XrayMobileBinding? binding,
     this._builder = const XrayConfigBuilder(),
@@ -36,11 +39,13 @@ class XrayAdapter implements VpnCoreAdapter {
   DateTime? _lastLatencyProbeAt;
   Future<int>? _latencyProbe;
   int _latencyEpoch = 0;
+  final _samples = QualityWindow();
   bool _probesEnabled = false;
   set probesEnabled(bool value) {
     if (_probesEnabled == value) return;
     _probesEnabled = value;
     ++_latencyEpoch;
+    _samples.clear();
     _lastLatencyMs = null;
     _lastLatencyProbeAt = null;
     _latencyProbe = null;
@@ -129,7 +134,7 @@ class XrayAdapter implements VpnCoreAdapter {
     // Imported profiles cannot opt the device into a direct route.
     final policy = directRegion == 'off' ? 'proxyAll' : 'bypass$directRegion';
     final normalized = (await normalizeProfile(profile)).copyWith(routingPolicy: policy);
-    final config = _builder.buildMap(normalized, android: Platform.isAndroid, apple: apple);
+    final config = _builder.buildMap(normalized, android: Platform.isAndroid, apple: apple, userRoutes: userRoutes);
     if (Platform.isAndroid || apple) enforceEncryptedEndpoint(config);
     return jsonEncode(config);
   }
@@ -157,6 +162,7 @@ class XrayAdapter implements VpnCoreAdapter {
     if (_state == VpnConnectionState.connecting || _state == VpnConnectionState.connected) return;
     _lastError = null;
     ++_latencyEpoch;
+    _samples.clear();
     _lastLatencyMs = null;
     _lastLatencyProbeAt = null;
     _latencyProbe = null;
@@ -186,6 +192,7 @@ class XrayAdapter implements VpnCoreAdapter {
       }
       _startedAt = null;
       ++_latencyEpoch;
+      _samples.clear();
       _lastLatencyMs = null;
       _lastLatencyProbeAt = null;
       _latencyProbe = null;
@@ -200,6 +207,7 @@ class XrayAdapter implements VpnCoreAdapter {
     if (_state == VpnConnectionState.disconnected) return;
     _transition(VpnConnectionState.disconnecting);
     ++_latencyEpoch;
+    _samples.clear();
     _lastLatencyMs = null;
     _lastLatencyProbeAt = null;
     _latencyProbe = null;
@@ -241,12 +249,14 @@ class XrayAdapter implements VpnCoreAdapter {
     try {
       final latency = await future;
       if (epoch == _latencyEpoch) {
+        _samples.record(latency);
         _lastLatencyMs = latency;
         _lastLatencyProbeAt = DateTime.now();
       }
       return epoch == _latencyEpoch ? latency : -1;
     } catch (_) {
       if (epoch == _latencyEpoch) {
+        _samples.record(null);
         _lastLatencyMs = -1;
         _lastLatencyProbeAt = DateTime.now();
       }
@@ -276,6 +286,7 @@ class XrayAdapter implements VpnCoreAdapter {
       downloadBytes: await _binding.queryDownlink(),
       startedAt: _startedAt,
       latencyMs: latency > 0 ? latency : null,
+      jitterMs: latency > 0 ? _samples.jitter : null,
     );
   }
 

@@ -66,14 +66,19 @@ open(p,'w').write(s)
 PY
 
   MANIFEST="$TARGET_DIR/android/app/src/main/AndroidManifest.xml"
-  mkdir -p "$TARGET_DIR/android/app/src/main/res/drawable"
-  cp "$ROOT/app/src/main/res/drawable/ic_pv_logo.xml" "$TARGET_DIR/android/app/src/main/res/drawable/"
+  RES="$TARGET_DIR/android/app/src/main/res"
+  mkdir -p "$RES/drawable-nodpi" "$RES/mipmap-anydpi-v26" "$RES/mipmap-nodpi"
+  cp "$ROOT/universal/lib/assets/brand/pvnetwork.jpg" "$RES/drawable-nodpi/pv_original.jpg"
+  cp "$ROOT/universal/lib/assets/brand/pvnetwork.jpg" "$RES/mipmap-nodpi/ic_pv_launcher.jpg"
+  cp "$PATCHES/ic_pv_launcher.xml" "$RES/mipmap-anydpi-v26/ic_pv_launcher.xml"
   if [[ -f "$MANIFEST" ]] && ! grep -q "PVVpnService" "$MANIFEST"; then
     python3 - "$MANIFEST" <<'PY'
 import sys
 path = sys.argv[1]
 text = open(path).read()
-text = text.replace('@mipmap/ic_launcher', '@drawable/ic_pv_logo')
+text = text.replace('@mipmap/ic_launcher', '@mipmap/ic_pv_launcher').replace('@drawable/ic_pv_logo', '@mipmap/ic_pv_launcher')
+if 'android.hardware.camera' not in text:
+    text = text.replace('</manifest>', '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />\n    </manifest>')
 text = text.replace('android:label="vpn"', 'android:label="PVNetwork"')
 if 'android:allowBackup' not in text:
     text = text.replace('<application', '<application android:allowBackup="false"', 1)
@@ -94,6 +99,7 @@ permissions = [
     'android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED',
     'android.permission.POST_NOTIFICATIONS',
     'android.permission.INTERNET',
+    'android.permission.CAMERA',
 ]
 missing = [p for p in permissions if f'android:name="{p}"' not in text]
 if missing:

@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Build 36 import and device validation
+
+The same valid OpenVPN configuration passed with its original suffix but failed with three provider-assigned names on build 35. Android FileUtils may derive an extension from MIME. With content detection the four cases passed through the picker boundary, secure restore and adapter validation, including all routing directives. The actual filename delivered by the reporting device was unavailable. A local development host selected an older AAR missing the PPP methods. Verified the current staged Go sources and used the PPP-enabled artifact. Hosted Android continues to build the AAR from its checkout. The phone camera, signed Apple VPN entitlements and external VPN egress require separate device tests.
+
 ## Button glyph fallback
 
 At 4c0bf18 (run 52886450442), a separate local Flutter render displayed bare icons for Chinese, Japanese and Russian actions with platform font fallback disabled. The labels existed in the widget tree. Body text inherited a fallback in the harness, whereas individual button styles specified only Vazirmatn. Build 35 includes named static subsets for Latin, Cyrillic, Chinese and Japanese and applies the same fallback to each button and tile. Check bundled files, glyph coverage and both rendered states using the bundled fonts. Dynamic server names outside the included UI character set still rely on system fonts.

@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../model/pv_profile.dart';
+import '../engine/custom_routes.dart';
 import 'secret_store.dart';
 
 class ProfileRepository {
@@ -18,6 +19,11 @@ class ProfileRepository {
   static const _selectedKey = 'pvnetwork.selected.v1';
   static const _languageKey = 'pvnetwork.language.v1';
   static const _regionKey = 'pvnetwork.directRegion.v1';
+  static const _routesKey = 'pvnetwork.userRoutes.v1';
+  Future<List<UserRoute>> loadRoutes() async =>
+      UserRoute.decode(await _storage.read(key: _routesKey));
+  Future<void> saveRoutes(List<UserRoute> routes) =>
+      _storage.write(key: _routesKey, value: UserRoute.encode(routes));
   static const _themeKey = 'pvnetwork.theme.v1';
   static const _probeKey = 'pvnetwork.probe.v1';
 

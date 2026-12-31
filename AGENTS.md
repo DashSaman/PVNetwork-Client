@@ -1,5 +1,11 @@
 # PVNetwork Agent Continuation Protocol
 
+### Build 36 · 2026-12-31
+
+- [x] Reproduce a provider-renamed OpenVPN file and verify the same bytes with four display names, without checking any customer data into Git. Keep configuration detection independent of suffix and preserve every route.
+- [x] Test local custom route selection, QR decoding, clipboard consent, latency and jitter. Verify embedded brand artwork in launcher and in-app assets. Build 35 passed seven jobs in run 52887373519.
+- [ ] Verify build 36 on hosted machines. Report simulator launches, local loopbacks and live VPN egress separately. Never upload client profiles, keys or credentials for a hosted test.
+
 ### Multiscript controls · 2026-12-31
 
 - [x] A headless render of revision 4c0bf18 showed missing button glyphs in Chinese, Japanese and Russian when no system fallback was available. Text-finder checks had passed. Include and verify the three licensed UI subsets, with fallback on buttons as well as body text.

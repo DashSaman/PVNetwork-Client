@@ -230,6 +230,9 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('main-action')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('More options'));
+      await tester.tap(find.text('More options'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Server address'));
       await tester.tap(find.text('Server address'));
       await tester.pumpAndSettle();

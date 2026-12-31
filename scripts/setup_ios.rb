@@ -12,6 +12,7 @@ mac = File.basename(root) == 'macos'
 host_plist = File.join(root, 'Runner', 'Info.plist')
 host_metadata = Xcodeproj::Plist.read_from_path(host_plist)
 host_metadata['CFBundleLocalizations'] = %w[en fa ar zh-Hans de tr ja ru]
+host_metadata['NSCameraUsageDescription'] = 'Scan a QR code to import your VPN configuration. Images are processed on this device.'
 Xcodeproj::Plist.write_to_path(host_metadata, host_plist)
 if mac
   appinfo = File.join(root,'Runner','Configs','AppInfo.xcconfig')
@@ -78,6 +79,7 @@ plist.write_to_path({
       permissions['com.apple.security.files.user-selected.read-only'] = true if target == app
     end
     permissions['keychain-access-groups'] = ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)'] if target == app
+    permissions['com.apple.security.device.camera'] = true if mac && target == app
     plist.write_to_path(permissions,path)
     cfg.build_settings['CODE_SIGN_ENTITLEMENTS'] = file
   end

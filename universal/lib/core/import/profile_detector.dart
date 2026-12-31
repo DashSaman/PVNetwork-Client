@@ -92,7 +92,9 @@ class ProfileDetector {
     if (!raw.contains('://') && RegExp(r'^[a-zA-Z0-9+/_=\s-]+$').hasMatch(raw)) {
       try {
         final content = utf8.decode(base64.decode(base64.normalize(raw.replaceAll(RegExp(r'\s+'), ''))));
-        if (content.contains('://')) raw = content.trim();
+        if (content.contains('://') || _looksLikeWireGuard(content) || _looksLikeOpenVpn(content)) {
+          raw = content.trim();
+        }
       } on FormatException {
         // Fall through to the regular format check.
       }

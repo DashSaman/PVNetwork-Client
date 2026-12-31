@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../model/pv_profile.dart';
 import 'wireguard_config.dart';
 import 'region_routes.dart';
+import 'custom_routes.dart';
 
 /// Builds Xray-core client configurations from [PVProfile] documents.
 ///
@@ -49,7 +50,7 @@ class XrayConfigBuilder {
 
   String build(PVProfile p) => const JsonEncoder.withIndent('  ').convert(buildMap(p));
 
-  Map<String, dynamic> buildMap(PVProfile p, {bool android = false, bool apple = false}) {
+  Map<String, dynamic> buildMap(PVProfile p, {bool android = false, bool apple = false, List<UserRoute> userRoutes = const []}) {
     if (p.subscriptionUrl != null || p.sourceType == 'subscription') {
       throw const FormatException('Update the subscription and choose a server first.');
     }
@@ -102,7 +103,7 @@ class XrayConfigBuilder {
             'proxySettings': {'tag': 'proxy'},
           },
       ],
-      'routing': _routingBlock(p.routingPolicy, dnsOn, fullTunnel: wg != null, tcpOnly: tcpOnly),
+      'routing': _routingBlock(p.routingPolicy, dnsOn, fullTunnel: wg != null, tcpOnly: tcpOnly, userRoutes: wg == null ? userRoutes : const []),
     };
     return cfg;
   }
@@ -400,10 +401,11 @@ class XrayConfigBuilder {
         _ => {'servers': ['https://8.8.8.8/dns-query', 'https://1.1.1.1/dns-query', '8.8.8.8'], 'queryStrategy': 'UseIPv4'},
       };
 
-  Map<String, dynamic> _routingBlock(String? routingPolicy, bool dnsOn, {required bool fullTunnel, required bool tcpOnly}) {
+  Map<String, dynamic> _routingBlock(String? routingPolicy, bool dnsOn, {required bool fullTunnel, required bool tcpOnly, required List<UserRoute> userRoutes}) {
     final rules = <Map<String, dynamic>>[
       if (dnsOn)
         {'type': 'field', 'port': 53, 'inboundTag': ['tun-in'], 'outboundTag': 'dns-out'},
+      ...UserRoute.compile(userRoutes, tcpOnly: tcpOnly),
       if (!fullTunnel) {'type': 'field', 'ip': privateCidrs, 'outboundTag': 'direct'},
     ];
     final region = !fullTunnel && routingPolicy?.startsWith('bypass') == true
@@ -425,7 +427,7 @@ class XrayConfigBuilder {
     }
     // Never attempt an unencrypted SOCKS UDP association. DNS is intercepted first.
     if (tcpOnly) rules.add({'type':'field','network':'udp','outboundTag':'block'});
-    return {'domainStrategy': ranges == null ? 'AsIs' : 'IPIfNonMatch', 'rules': rules};
+    return {'domainStrategy': userRoutes.any((r) => r.isIp) ? 'IPOnDemand' : ranges == null ? 'AsIs' : 'IPIfNonMatch', 'rules': rules};
   }
 
   String _normalizeDnsPolicy(String? raw) {

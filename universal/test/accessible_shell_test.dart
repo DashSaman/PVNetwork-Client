@@ -72,6 +72,10 @@ void main() {
         expect(find.text(t('Not connected', 'وصل نیستید')), findsOneWidget);
         await tester.tap(action);
         await tester.pumpAndSettle();
+        final more = find.text(t('More options', 'روش‌های دیگر'));
+        await tester.ensureVisible(more);
+        await tester.tap(more);
+        await tester.pumpAndSettle();
         final manual = find.text(t('Manual configuration', 'ورود دستی'));
         await tester.ensureVisible(manual);
         await tester.tap(manual);
