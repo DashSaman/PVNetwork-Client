@@ -18,6 +18,10 @@ def stage(work, dest):
     if metadata["Sum"] != checksum or metadata["Version"] != release:
         raise RuntimeError("Unexpected Veepin dependency")
     shutil.copytree(metadata["Dir"], dest, copy_function=shutil.copyfile)
+    # copytree preserves Go's read-only cache directory modes on Unix even
+    # when individual files use copyfile. Only change the private build copy.
+    target = dest / "dataplane"
+    target.chmod(target.stat().st_mode | 0o200)
     shutil.copyfile(source / "device.go.in", dest / "dataplane/pv_device.go")
     for proto in ["sstp", "l2tp"]:
         for name in [proto, "server"]:

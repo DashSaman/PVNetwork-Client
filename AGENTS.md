@@ -2,6 +2,8 @@
 
 ### Gold interface and PPP · 2026-12-31
 
+- [x] Run 52881041554 at 4ebba82 failed staging the verified read-only module on hosted Apple runners. Grant owner write permission on the disposable dataplane directory only. Recheck all hosted results.
+
 - [x] Run 52877205251 at 9a85fd6. The release APK launched. Job 163702140337 failed in the second TUN probe at ServerSocket.accept after one successful reply. macOS was cancelled. See docs/KNOWN_ISSUES.md.
 - [x] Add per-service native ownership and wait for teardown before the next probe. Retain the three real request/reply checks. Verify the two PPP carriers twice with loopback peers.
 - [~] Recheck the next revision on the emulator, Apple and Windows hosts. Hardware, external connectivity, verified publisher artwork, payment activation and signing remain separate.

@@ -6,6 +6,10 @@ Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
 
+Android job 163710163543 also hit the staging error at 4ebba82. The next revision must rebuild the AAR before the emulator test can run.
+
+The [first build 32 run](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52881041554) failed to stage the TUN bridge in a read-only copy of the Go module directory on macOS and iOS. The follow-up fixes permissions in the disposable build copy only. Local Android ARM64, test instrumentation compilation, two PPP loopback rounds, the separate packet bridge and three rounds of 126 Flutter tests passed.
+
 Build 32 restores the project gold and black Android mark and aligns the illustration, controls and navigation with it. [PPP setup and purchase channels](MOBILE_PPP_AND_SALES.md) describes the two PPP transports on Android and Apple. Windows retains native RAS. Telegram is opt-in for direct builds, with a publisher-selected destination. Store builds default to store billing.
 
 The previous run [52877205251](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52877205251) at 9a85fd6 built Android, iOS and Windows. The second local emulator probe timed out in [job 163702140337](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52877205251/job/163702140337). The macOS job was cancelled. Do not distribute those artifacts as this version.

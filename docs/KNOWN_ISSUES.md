@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Go module permissions on hosted runners
+
+The same failure also occurred on Linux in Android job 163710163543, Build and test checkout-matched pvxray AAR, line 21 of stage_ppp.py. Emulator job 163710729579 was skipped. The patch and follow-up checks below cover all three affected jobs.
+
+Run 52881041554, SHA 4ebba82c9740a4ad7a75680bf58a610c46efab4b, macOS job 163709552327 and iOS job 163709552504, step Test dual-stack packet flow twice and build the packet engine. Both failed in scripts/stage_ppp.py with PermissionError 13 while writing veepin/dataplane/pv_device.go. The parent directory inherited a read-only mode from the module cache during copytree. Add owner write on that single private copy, leave the original cache intact, then verify both Apple builds and Android AAR staging on POSIX.
+
 ## 0.4.0 Android emulator restart
 
 Run 52877205251, SHA 9a85fd6b771004d498d800dcb5e0f7aa48303cc7, job 163702140337, step Install and smoke-test actual Android APK. The application launched and the first probe passed. The next probe hit SocketTimeoutException at ServerSocket.accept in PVVpnLifecycleTest.kt:76. macOS was cancelled before it ran. The suspected timing window is between core state changes, interface teardown and Android routing. The old service could also invoke a second global stop on destruction. The new implementation isolates native ownership per service, waits for descriptor release, allows routing to settle and records each probe. Check the subsequent workflow for three replies, repeat on hardware and retain this as a possible intermittent issue until reproduced under load.
