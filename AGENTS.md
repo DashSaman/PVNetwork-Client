@@ -4,7 +4,7 @@
 
 - [x] Reproduce a provider-renamed OpenVPN file and verify the same bytes with four display names, without checking any customer data into Git. Keep configuration detection independent of suffix and preserve every route.
 - [x] Test local custom route selection, QR decoding, clipboard consent, latency and jitter. Verify embedded brand artwork in launcher and in-app assets. Build 35 passed seven jobs in run 52887373519.
-- [ ] Verify build 36 on hosted machines. Report simulator launches, local loopbacks and live VPN egress separately. Never upload client profiles, keys or credentials for a hosted test.
+- [~] Run 52956176731 produced all four device archives but job 163957610209 could not link the simulator extension. Verify both simulator slices, nine exports per slice and two launches on the next run. Report simulator launches, local loopbacks and live VPN egress separately. Never upload client profiles, keys or credentials for a hosted test.
 
 ### Multiscript controls · 2026-12-31
 

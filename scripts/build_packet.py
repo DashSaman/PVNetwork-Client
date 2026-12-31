@@ -48,11 +48,13 @@ with tempfile.TemporaryDirectory(prefix="pvpacket-") as temp:
         def xcrun(*fields):
             return subprocess.check_output(["xcrun","--sdk",sdk,*fields],text=True).strip()
         archives=[]
-        for arch in (["arm64"] if ios else ["arm64","amd64"]):
+        # A generic iPhone Simulator destination may link both CPU slices,
+        # even when the runner and the selected simulator use Apple silicon.
+        for arch in (["arm64"] if sdk == "iphoneos" else ["arm64","amd64"]):
             cpu = "x86_64" if arch=="amd64" else arch
             flags = f"-isysroot {xcrun('--show-sdk-path')} -arch {cpu} " + ("-miphoneos-version-min=15.0" if ios else "-mmacosx-version-min=11.0")
             if simulator:
-                flags = f"-isysroot {xcrun('--show-sdk-path')} -target arm64-apple-ios15.0-simulator"
+                flags = f"-isysroot {xcrun('--show-sdk-path')} -target {cpu}-apple-ios15.0-simulator"
             env = dict(os.environ,GOOS="ios" if ios else "darwin",GOARCH=arch,CGO_ENABLED="1",
                        CC=xcrun("--find","clang"),CGO_CFLAGS=flags,CGO_LDFLAGS=flags)
             lib=root/f"PVPacket-{arch}.a"
@@ -62,6 +64,15 @@ with tempfile.TemporaryDirectory(prefix="pvpacket-") as temp:
         run("xcrun","lipo","-create",*archives,"-output",str(out/"libPVPacket.a"))
         shutil.copyfile(root/"PVPacket-arm64.h",out/"PVPacket.h")
         run("xcrun","lipo","-info",str(out/"libPVPacket.a"))
+        if simulator:
+            run("xcrun","lipo",str(out/"libPVPacket.a"),"-verify_arch","arm64","x86_64")
+            expected = {"_PVAddress","_PVDown","_PVInput","_PVOutput","_PVProbe","_PVReset","_PVStart","_PVStop","_PVUp"}
+            for cpu in ("arm64","x86_64"):
+                symbols = xcrun("nm","-arch",cpu,"-gUj",str(out/"libPVPacket.a"))
+                missing = expected.difference(symbols.split())
+                if missing:
+                    raise RuntimeError(f"Missing simulator exports for {cpu}: {sorted(missing)}")
+                print(f"Verified all {len(expected)} packet exports for {cpu}")
         if not ios:
             smoke = root/"PacketSmoke"
             run("xcrun", "swiftc", str(Path(__file__).with_name("PacketSmoke.swift").resolve()),
