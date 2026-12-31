@@ -1,0 +1,102 @@
+// PVNetwork's Network Extension backend for the pinned Xray tun package.
+// Only injected into an isolated copy of the dependency for packet-flow builds.
+package tun
+
+import (
+	"context"
+	"errors"
+	"net"
+	"sync/atomic"
+
+	"gvisor.dev/gvisor/pkg/buffer"
+	"gvisor.dev/gvisor/pkg/tcpip/header"
+	"gvisor.dev/gvisor/pkg/tcpip/link/channel"
+	"gvisor.dev/gvisor/pkg/tcpip/stack"
+)
+
+var current atomic.Pointer[packetDevice]
+var generation atomic.Uint64
+var unsupported = errors.New("NetworkExtension owns the interface")
+
+type packetDevice struct {
+	id   uint64
+	link *channel.Endpoint
+}
+
+func NewTun(c *Config) (Tun, error) {
+	if c.Name != "pvpacket" || c.MTU != 1500 || c.AutoOutboundsInterface != "" || len(c.AutoSystemRoutingTable) != 0 {
+		return nil, unsupported
+	}
+	d := &packetDevice{generation.Add(1), channel.New(128, c.MTU, "")}
+	if !current.CompareAndSwap(nil, d) {
+		d.link.Close()
+		return nil, errors.New("packet flow already active")
+	}
+	return d, nil
+}
+
+func (d *packetDevice) Start() error { return nil }
+func (d *packetDevice) Close() error {
+	current.CompareAndSwap(d, nil)
+	d.link.Close() // wakes a blocked reader and releases every queued buffer
+	return nil
+}
+func (d *packetDevice) Name() (string, error)                    { return "pvpacket", nil }
+func (d *packetDevice) Index() (int, error)                      { return 0, unsupported }
+func (d *packetDevice) newEndpoint() (stack.LinkEndpoint, error) { return d.link, nil }
+func setinterface(string, string, uintptr, *net.Interface) error { return unsupported }
+func findOutboundInterface(int, string) (*net.Interface, error)  { return nil, unsupported }
+
+func PacketSession() uint64 {
+	if d := current.Load(); d != nil {
+		return d.id
+	}
+	return 0
+}
+
+func PacketInput(id uint64, p []byte) bool {
+	d := current.Load()
+	if d == nil || d.id != id || len(p) < 20 || len(p) > 1500 {
+		return false
+	}
+	proto := header.IPv4ProtocolNumber
+	switch p[0] >> 4 {
+	case 4:
+		h := header.IPv4(p)
+		if !h.IsValid(len(p)) || int(h.TotalLength()) != len(p) {
+			return false
+		}
+	case 6:
+		if len(p) < 40 || int(header.IPv6(p).PayloadLength())+40 != len(p) {
+			return false
+		}
+		proto = header.IPv6ProtocolNumber
+	default:
+		return false
+	}
+	// The caller's Data buffer can go away as soon as the cgo call returns.
+	pkt := stack.NewPacketBuffer(stack.PacketBufferOptions{Payload: buffer.MakeWithData(append([]byte(nil), p...)), IsForwardedPacket: true})
+	defer pkt.DecRef()
+	d.link.InjectInbound(proto, pkt)
+	return true
+}
+
+func PacketOutput(id uint64, out []byte) int {
+	d := current.Load()
+	if d == nil || d.id != id {
+		return 0
+	}
+	pkt := d.link.ReadContext(context.Background())
+	if pkt == nil {
+		return 0
+	}
+	defer pkt.DecRef()
+	if pkt.Size() > len(out) {
+		return -1
+	}
+	n := 0
+	for _, slice := range pkt.AsSlices() {
+		n += copy(out[n:], slice)
+	}
+	return n
+}

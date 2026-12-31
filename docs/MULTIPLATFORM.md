@@ -8,8 +8,8 @@ Development build evidence for 7b15e15 is in [run 50542247415](https://github.co
 | --- | --- | --- |
 | Android | VpnService with checkout-built Xray, OpenVPN through openvpn_flutter, Play Billing client | APK integrity, launch and native tests, permission denial, packet flow, disconnect, 16 KB pages and signing |
 | Windows x64 | Pipe-controlled Xray and OpenVPN with Wintun, Windows RAS for SSTP, IKEv2 and L2TP/IPsec | Full desktop build, Wintun administrator requirement, credential dialog and route cleanup, device acceptance and signing |
-| iOS | NETunnelProviderManager, embedded OpenVPN packet tunnel and StoreKit client | Unsigned build followed by provisioning, signed device traffic and StoreKit tests. No Xray or WireGuard bridge yet |
-| macOS | Sandboxed app and OpenVPN packet tunnel for the Mac App Store, StoreKit client | Build, matching app and extension profiles, Keychain and routing tests. No Xray or WireGuard bridge yet |
+| iOS | NETunnelProviderManager, shared OpenVPN and Xray packet tunnel including single-peer WireGuard, StoreKit | Provisioning, signed device traffic, memory limits and StoreKit tests |
+| macOS | Sandboxed app, shared OpenVPN and Xray packet tunnel including single-peer WireGuard, StoreKit | Matching app and extension profiles, Keychain and routing tests |
 
 The client distinguishes import support from engine availability. A positive capability check does not validate the credentials or measure actual traffic. Standalone PPP and PPTP are not offered. Windows RAS negotiates PPP where appropriate inside a protected tunnel. TUIC, Hysteria v1, unrestricted Xray JSON, Clash YAML and WireGuard links require additional engines or safe normalization. Do not silently downgrade transport security.
 
@@ -24,6 +24,8 @@ The client distinguishes import support from engine availability. A positive cap
 - Settings persist navigation language, theme and the optional external latency probe. The probe defaults to off. On Xray, enabling it permits an HTTPS request to Google through the selected outbound at most once per 30 seconds. Local adapter checks do not start a VPN.
 
 ## Build and verification
+
+Immediately before the Ruby host setup, run `python3 scripts/build_packet.py ios --out buildhost/ios/PVOpenVPN` or `python3 scripts/build_packet.py macos --out buildhost/macos/PVOpenVPN` on macOS. This builds the Go static library and its C header. The original bundle identifier remains stable. Only public packet-flow APIs are used. The pinned Xray system TUN source in a temporary dependency copy is replaced by `apple/packet_tun.go.in`, a bounded gVisor link. The module cache stays intact. The test-only target `python scripts/build_packet.py test` exercises both IP families with a loopback UDP responder. An unsigned build cannot prove routing on an Apple device.
 
 Follow the pinned tool versions and checkout-matched native build in [Universal Validation](../.github/workflows/universal-release.yml). Use a fresh generated host for each Apple platform and run `ruby scripts/setup_ios.rb buildhost/ios` or `ruby scripts/setup_ios.rb buildhost/macos` before compiling. Check the embedded extension identifier, signing, matching versions and entitlements. CI outputs are development artifacts. Never install unsigned Apple artifacts as if they were store packages.
 

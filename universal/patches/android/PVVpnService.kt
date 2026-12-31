@@ -95,6 +95,7 @@ class PVVpnService : VpnService() {
                     .setSession("PVNetwork")
                     .setMtu(1500)
                     .addAddress("198.18.0.2", 30)
+                    .addAddress("fd42:7076:6e65::2", 126)
                     .addDnsServer("198.18.0.1")
                     .addRoute("0.0.0.0", 0)
                     .addRoute("::", 0)

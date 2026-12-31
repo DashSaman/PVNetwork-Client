@@ -1,6 +1,10 @@
 # Known Issues / Failed Attempts
 
-Last updated: 2026-12-20 (+03:30)
+Last updated: 2026-12-31 (+03:30)
+
+## Apple device acceptance
+
+The shared extension now has a packet-flow backend. The test target replaces only the system TUN backend in an isolated copy of the exact dependency. It exercises real UDP datagrams through gVisor on loopback. Provisioning, device memory limits, DNS, external server interoperability, network changes and signed installation are separate checks. Android run 50544169554 passed the emulator TCP response on 6cd254b.
 
 ## API 35 emulator TUN startup
 

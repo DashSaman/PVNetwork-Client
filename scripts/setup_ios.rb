@@ -21,8 +21,13 @@ ext.add_build_configuration('Profile', :release) unless ext.build_configurations
 folder = File.join(root,'PVOpenVPN')
 FileUtils.mkdir_p(folder)
 group = project.main_group.new_group('PVOpenVPN','PVOpenVPN')
-FileUtils.cp(File.join(src,'PacketTunnelProvider.swift'),folder)
-ext.add_file_references([group.new_file('PacketTunnelProvider.swift')])
+%w[PacketTunnelProvider.swift PVPacketFlow.swift].each do |name|
+  FileUtils.cp(File.join(src,name),folder)
+  ext.add_file_references([group.new_file(name)])
+end
+%w[libPVPacket.a PVPacket.h].each do |name|
+  abort "Missing packet engine #{name}, run build_packet.py first" unless File.size?(File.join(folder,name))
+end
 FileUtils.cp(File.join(src,'PVOpenVPN.swift'), File.join(root,'Runner'))
 app.add_file_references([project.main_group['Runner'].new_file('PVOpenVPN.swift')])
 delegate = File.join(root,'Runner',mac ? 'MainFlutterWindow.swift' : 'AppDelegate.swift')
@@ -42,7 +47,7 @@ swift.sub!(anchor, anchor + "\n    " + registration)
 File.write(delegate,swift)
 plist = Xcodeproj::Plist
 plist.write_to_path({
-  'CFBundleDisplayName'=>'PVNetwork OpenVPN', 'CFBundleIdentifier'=>'$(PRODUCT_BUNDLE_IDENTIFIER)',
+  'CFBundleDisplayName'=>'PVNetwork VPN', 'CFBundleIdentifier'=>'$(PRODUCT_BUNDLE_IDENTIFIER)',
   'CFBundleName'=>'$(PRODUCT_NAME)', 'CFBundlePackageType'=>'XPC!',
   'CFBundleExecutable'=>'$(EXECUTABLE_NAME)', 'CFBundleVersion'=>'$(CURRENT_PROJECT_VERSION)',
   'CFBundleShortVersionString'=>'$(MARKETING_VERSION)', 'CFBundleInfoDictionaryVersion'=>'6.0',
@@ -77,9 +82,11 @@ ext.build_configurations.each do |cfg|
   cfg.build_settings['TARGETED_DEVICE_FAMILY'] = '1,2' unless mac
   # OpenVPNAdapter is a static Swift package. Its Objective-C objects refer to
   # reachability and device APIs that must be resolved by the final extension.
-  frameworks = %w[SystemConfiguration NetworkExtension]
+  frameworks = %w[SystemConfiguration NetworkExtension Security CoreFoundation Foundation]
+  cfg.build_settings['SWIFT_OBJC_BRIDGING_HEADER'] = 'PVOpenVPN/PVPacket.h'
+  cfg.build_settings['LIBRARY_SEARCH_PATHS'] = ['$(inherited)', '$(PROJECT_DIR)/PVOpenVPN']
   frameworks << 'UIKit' unless mac
-  cfg.build_settings['OTHER_LDFLAGS'] = ['$(inherited)'] +
+  cfg.build_settings['OTHER_LDFLAGS'] = ['$(inherited)', '-lPVPacket', '-lresolv'] +
     frameworks.flat_map { |name| ['-framework', name] }
 end
 objects = Xcodeproj::Project::Object

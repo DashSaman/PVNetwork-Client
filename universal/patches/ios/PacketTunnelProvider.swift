@@ -4,7 +4,8 @@ import OpenVPNAdapter
 extension NEPacketTunnelFlow: OpenVPNAdapterPacketFlow {}
 
 final class PacketTunnelProvider: NEPacketTunnelProvider, OpenVPNAdapterDelegate {
-    private let engine = OpenVPNAdapter()
+    private lazy var engine = OpenVPNAdapter()
+    private var packet: PVPacketFlow?
     private var start: ((Error?) -> Void)?
     private var stop: (() -> Void)?
     private var connectedAt: Date?
@@ -12,6 +13,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, OpenVPNAdapterDelegate
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         guard var data = options?["config"] as? Data, !data.isEmpty else { completionHandler(failure); return }
+        if options?["engine"] as? String == "xray" {
+            let flow = PVPacketFlow(self)
+            packet = flow
+            flow.start(data, completion: completionHandler)
+            return
+        }
         engine.delegate = self
         let config = OpenVPNConfiguration()
         if !String(decoding: data, as: UTF8.self).contains("<cert>") {
@@ -36,11 +43,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, OpenVPNAdapterDelegate
     }
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
+        if let flow = packet {
+            flow.stop { [weak self] in
+                self?.packet = nil
+                completionHandler()
+            }
+            return
+        }
         stop = completionHandler
         engine.disconnect()
     }
 
     override func handleAppMessage(_ data: Data, completionHandler: ((Data?) -> Void)? = nil) {
+        if let flow = packet { flow.message(data, completion: completionHandler); return }
         guard data == Data("stats".utf8) else { completionHandler?(nil); return }
         let counters = engine.interfaceStatistics
         let status: [String: Any] = ["byte_in": counters.bytesIn, "byte_out": counters.bytesOut,

@@ -300,6 +300,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache: false
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.4'
@@ -314,6 +318,9 @@ jobs:
           cp -R universal/test buildhost/test
           cp universal/pubspec.yaml universal/pubspec.lock buildhost/
           cp -R universal/tool buildhost/tool
+      - name: Test dual-stack packet flow twice and build macOS packet engine
+        run: |
+          python3 scripts/build_packet.py macos --out buildhost/macos/PVOpenVPN
           ruby scripts/setup_ios.rb buildhost/macos
       - name: Validate and build macOS
         working-directory: buildhost
@@ -341,6 +348,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache: false
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.4'
@@ -355,6 +366,9 @@ jobs:
           cp universal/pubspec.yaml universal/pubspec.lock buildhost/
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName PVNetwork" buildhost/ios/Runner/Info.plist || true
           cp -R universal/tool buildhost/tool
+      - name: Test dual-stack packet flow twice and build iOS packet engine
+        run: |
+          python3 scripts/build_packet.py ios --out buildhost/ios/PVOpenVPN
           ruby scripts/setup_ios.rb buildhost/ios
       - name: Validate and build unsigned iOS
         working-directory: buildhost

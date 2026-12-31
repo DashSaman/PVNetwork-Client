@@ -357,6 +357,7 @@ class PVController extends ChangeNotifier {
     }
     final pending = _activeAdapter;
     if (pending is SessionAdapter) pending.cancelStart();
+    if (pending is XrayAdapter) pending.cancelStart();
     final generation = ++_intentGeneration;
     _statsTimer?.cancel();
     _statsTimer = null;

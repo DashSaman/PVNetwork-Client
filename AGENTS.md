@@ -1,5 +1,11 @@
 # PVNetwork Agent Continuation Protocol
 
+### Packet-flow milestone · 2026-12-31
+
+- [x] Run 50544169554 at 6cd254b passed all seven jobs including three API 35 TUN cycles and the local TCP reply.
+- [x] Add an isolated, dual-stack, in-memory Xray backend for Apple NetworkExtension, an app binding and tests for ownership, timeouts, counters, IPv4/IPv6 packet return and restart.
+- [~] Verify checkout-built Apple archives on CI and IPv6 address assignment in the Android emulator. Signed device routing, store and operator tests remain open.
+
 ### Current milestone · Multiplatform development · 2026-12-20
 
 - [x] Run 50540217435 built all four requested development targets. Both Apple app archives contain the OpenVPN extension. Android APK install and process launch passed on API 35.

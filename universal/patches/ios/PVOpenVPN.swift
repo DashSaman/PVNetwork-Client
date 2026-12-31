@@ -30,11 +30,13 @@ final class PVOpenVPN {
     private func handle(_ call: FlutterMethodCall, _ reply: @escaping FlutterResult) {
         switch call.method {
         case "available":
+            let observed = generation
             NETunnelProviderManager.loadAllFromPreferences { [weak self] managers, error in
                 guard let self = self, error == nil else { reply(false); return }
-                self.manager = managers?.first {
+                let existing = managers?.first {
                     ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == self.provider
                 }
+                if observed == self.generation && self.manager == nil { self.manager = existing }
                 let folder = Bundle.main.builtInPlugInsURL?.appendingPathComponent("PVOpenVPN.appex")
                 reply(folder.flatMap { Bundle(url: $0)?.bundleIdentifier } == self.provider)
             }
@@ -45,10 +47,11 @@ final class PVOpenVPN {
             case .disconnecting: reply("disconnecting")
             default: reply("disconnected")
             }
-        case "status":
+        case "status", "probe", "reset":
             guard let session = manager?.connection as? NETunnelProviderSession else { reply(nil); return }
             do {
-                try session.sendProviderMessage(Data("stats".utf8)) { data in
+                let command = call.method == "status" ? "stats" : call.method
+                try session.sendProviderMessage(Data(command.utf8)) { data in
                     reply(data.flatMap { String(data: $0, encoding: .utf8) })
                 }
             } catch { reply(nil) }
@@ -60,6 +63,8 @@ final class PVOpenVPN {
             guard let input = call.arguments as? [String: Any], let config = input["config"] as? String else {
                 reply(false); return
             }
+            let state = manager?.connection.status ?? .invalid
+            guard state == .invalid || state == .disconnected else { reply(false); return }
             generation += 1
             let attempt = generation
             let manager = self.manager ?? NETunnelProviderManager()
@@ -72,6 +77,7 @@ final class PVOpenVPN {
             manager.localizedDescription = "PVNetwork"
             manager.isEnabled = true
             var options: [String: NSObject] = ["config": Data(config.utf8) as NSData]
+            if input["engine"] as? String == "xray" { options["engine"] = "xray" as NSString }
             for key in ["username","password","privateKeyPassword"] {
                 if let value = input[key] as? String, !value.isEmpty { options[key] = value as NSString }
             }

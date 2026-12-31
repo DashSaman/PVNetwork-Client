@@ -8,6 +8,7 @@ import '../security/safe_error.dart';
 import 'vpn_core_adapter.dart';
 import 'xray_config_builder.dart';
 import 'xray_mobile_binding.dart';
+import 'apple_xray_binding.dart';
 
 /// First-party Xray-core adapter. All platform interaction goes through
 /// [XrayMobileBinding]; the adapter itself is pure Dart and unit-testable.
@@ -16,7 +17,12 @@ class XrayAdapter implements VpnCoreAdapter {
     XrayMobileBinding? binding,
     this._builder = const XrayConfigBuilder(),
     this._repository,
-  })  : _binding = binding ?? (const MethodChannelXrayBinding());
+  })  : _binding = binding ?? (Platform.isIOS || Platform.isMacOS
+          ? AppleXrayBinding() : const MethodChannelXrayBinding());
+
+  void cancelStart() {
+    if (_binding case AppleXrayBinding apple) apple.cancelStart();
+  }
 
   final XrayMobileBinding _binding;
   final XrayConfigBuilder _builder;
@@ -76,7 +82,9 @@ class XrayAdapter implements VpnCoreAdapter {
     final version = await _binding.version();
     return VpnCoreCapabilities(
       engine: 'xray-core',
-      protocols: Set<String>.from(XrayConfigBuilder.supportedProtocols),
+      protocols: Set<String>.from(XrayConfigBuilder.supportedProtocols)
+        ..removeAll(_binding is AppleXrayBinding || Platform.isAndroid
+            ? const {'socks', 'socks5', 'http', 'https'} : const <String>{}),
       features: const <String>{'tun', 'stats', 'measureDelay', 'reality', 'shadowsocks'},
       version: version,
     );
@@ -116,8 +124,9 @@ class XrayAdapter implements VpnCoreAdapter {
 
   @override
   Future<String> generateConfig(PVProfile profile) async {
-    final config = _builder.buildMap(await normalizeProfile(profile), android: Platform.isAndroid);
-    if (Platform.isAndroid || Platform.isIOS) enforceEncryptedEndpoint(config);
+    final apple = _binding is AppleXrayBinding;
+    final config = _builder.buildMap(await normalizeProfile(profile), android: Platform.isAndroid, apple: apple);
+    if (Platform.isAndroid || apple) enforceEncryptedEndpoint(config);
     return jsonEncode(config);
   }
 

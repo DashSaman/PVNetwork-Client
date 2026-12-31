@@ -46,7 +46,7 @@ class XrayConfigBuilder {
 
   String build(PVProfile p) => const JsonEncoder.withIndent('  ').convert(buildMap(p));
 
-  Map<String, dynamic> buildMap(PVProfile p, {bool android = false}) {
+  Map<String, dynamic> buildMap(PVProfile p, {bool android = false, bool apple = false}) {
     if (p.subscriptionUrl != null || p.sourceType == 'subscription') {
       throw const FormatException('Update the subscription and choose a server first.');
     }
@@ -54,8 +54,11 @@ class XrayConfigBuilder {
     final resolver = wg?.resolver;
     final dnsPolicy = _normalizeDnsPolicy(p.dnsPolicy);
     final dnsOn = dnsPolicy != 'off';
+    if (apple && !dnsOn) {
+      throw const FormatException('Apple packet tunnels require a configured DNS resolver.');
+    }
     final cfg = <String, dynamic>{
-      'log': {'loglevel': 'warning'},
+      'log': {'loglevel': apple ? 'none' : 'warning'},
       if (dnsOn) 'dns': resolver == null ? _dnsBlock(dnsPolicy) : {'servers': [resolver], 'queryStrategy': 'UseIPv4'},
       'stats': <String, dynamic>{},
       'policy': {
@@ -71,7 +74,7 @@ class XrayConfigBuilder {
           'settings': {
             // Android supplies a VpnService fd. An empty name makes the
             // pinned parser enumerate interfaces via restricted netlink.
-            if (android) 'name': 'pvnetwork0',
+            if (apple) 'name': 'pvpacket' else if (android) 'name': 'pvnetwork0',
             'mtu': 1500,
             'userLevel': 0,
           },

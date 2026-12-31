@@ -2,9 +2,11 @@
 
 PVNetwork version: `0.3.0-dev`
 Integration branch: `feat/stage0-reliability-20261027` (draft PR #1)
-Last updated: 2026-12-20 (+03:30)
+Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
+
+Run 50544169554 at 6cd254b passed all seven checks, including the emulator TCP response. The new Apple binding uses NEPacketTunnelFlow with the pinned core through a bounded gVisor channel. The Go packet-flow test passed repeated IPv4 and IPv6 UDP exchanges and three teardown cycles per run on Windows. The Flutter suite now exercises Apple availability, rejection, ownership and recovery. Confirm Xcode archive integrity, signed device paths, consent, real egress, DNS, IPv6 and purchases separately. The following entries are historical.
 
 [Run 50542247415](https://github.com/DashSaman/PVNetwork-Client/actions/runs/50542247415) at 7b15e15 passed all seven jobs, including API 35 APK installation/launch and three native TUN cycles in the instrumentation build. The old parser failure reproduced with the unnamed input. The next test-only change uses a separate shell UID with an emulator-local TCP challenge and response. The listener binds to loopback. A single TEST-NET destination maps to this listener and other traffic is blocked. The new instrumentation package compiled locally. Only a passing emulator run proves the packet check. No real external VPN was contacted.
 
