@@ -356,6 +356,7 @@ jobs:
           APP=$(find buildhost/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
           test -n "$APP"
           test -d "$APP/Contents/PlugIns/PVOpenVPN.appex"
+          python3 scripts/check_apple_version.py "$APP"
           ditto -c -k --sequesterRsrc --keepParent "$APP" dist/PVNetwork-macOS-dev.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -399,6 +400,7 @@ jobs:
           flutter test tool/package_icons_test.dart
           flutter build ios --release --no-codesign
           test -d build/ios/iphoneos/Runner.app/PlugIns/PVOpenVPN.appex
+          python3 ../scripts/check_apple_version.py build/ios/iphoneos/Runner.app
       - name: Package unsigned iOS
         run: |
           mkdir -p dist

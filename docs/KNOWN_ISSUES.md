@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31 (+03:30)
 
+## Extension version consistency
+
+Run 52881485152, SHA 68e377570691ca31f9f1abb8e01d3034ded33ca6, macOS job 163711108386, artifact 18294384024. The compile job passed but local inspection failed at the CFBundleShortVersionString equality assertion. The app reported 0.5.0+32 while its packet tunnel reported 0.4.0+31. The shared Apple host generator hard-coded the earlier values. Read both fields from the actual Flutter host manifest and verify the compiled plists on both Apple platforms before packaging. Rebuild all targets and re-run the independent artifact checks.
+
 ## Go module permissions on hosted runners
 
 The same failure also occurred on Linux in Android job 163710163543, Build and test checkout-matched pvxray AAR, line 21 of stage_ppp.py. Emulator job 163710729579 was skipped. The patch and follow-up checks below cover all three affected jobs.

@@ -2,6 +2,8 @@
 
 ### Gold interface and PPP · 2026-12-31
 
+- [x] Reject the macOS artifact from run 52881485152 at 68e3775. Automate the app, packet extension and Flutter version comparison for both Apple jobs. See docs/KNOWN_ISSUES.md for the reproduced mismatch.
+
 - [x] Run 52881041554 at 4ebba82 failed staging the verified read-only module on hosted Apple runners. Grant owner write permission on the disposable dataplane directory only. Recheck all hosted results.
 
 - [x] Run 52877205251 at 9a85fd6. The release APK launched. Job 163702140337 failed in the second TUN probe at ServerSocket.accept after one successful reply. macOS was cancelled. See docs/KNOWN_ISSUES.md.

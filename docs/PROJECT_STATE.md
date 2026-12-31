@@ -6,6 +6,8 @@ Last updated: 2026-12-31 (+03:30)
 
 ## Current engineering handoff
 
+The [next macOS build](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52881485152/job/163711108386) passed both PPP loopback rounds and all three Swift/Go cycles. Its archive failed our independent extension version comparison. Both Apple hosts now derive versions from the copied Flutter manifest and check the compiled app and extension plists before upload. Use only a later matched archive.
+
 Android job 163710163543 also hit the staging error at 4ebba82. The next revision must rebuild the AAR before the emulator test can run.
 
 The [first build 32 run](https://github.com/DashSaman/PVNetwork-Client/actions/runs/52881041554) failed to stage the TUN bridge in a read-only copy of the Go module directory on macOS and iOS. The follow-up fixes permissions in the disposable build copy only. Local Android ARM64, test instrumentation compilation, two PPP loopback rounds, the separate packet bridge and three rounds of 126 Flutter tests passed.
